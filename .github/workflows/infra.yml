@@ -1,0 +1,24 @@
+# Проверка скриптов настройки сервера (infra/*.sh): синтаксис и shellcheck.
+name: infra
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  shellcheck:
+    name: shellcheck
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: Синтаксис bash
+        run: for f in infra/*.sh; do bash -n "$f"; done
+      - name: shellcheck
+        run: |
+          shellcheck --version
+          shellcheck --severity=style infra/*.sh
