@@ -39,6 +39,11 @@ for (const item of PAGES) {
     const response = await page.goto(item.path, { waitUntil: 'networkidle' })
     expect(response?.status()).toBe(item.status ?? 200)
     await loadLazyImages(page)
+    // ни одной битой картинки
+    const broken = await page.$$eval('img', (imgs) =>
+      imgs.filter((img) => img.complete && img.naturalWidth === 0).map((img) => img.currentSrc || img.src),
+    )
+    expect(broken, 'битые картинки').toEqual([])
     await page.screenshot({ path: `screenshots/${testInfo.project.name}/${item.name}.png`, fullPage: true })
   })
 }

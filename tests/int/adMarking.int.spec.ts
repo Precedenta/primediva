@@ -155,8 +155,10 @@ describe('роли', () => {
     })
     cleanup.push({ collection: 'users', id: editor.id })
     expect(editor.role).toBe('editor')
+    // так пользователь выглядит в запросе после входа в админку
+    const asEditor = { ...editor, collection: 'users' as const }
 
-    const visible = await payload.find({ collection: 'users', overrideAccess: false, user: editor, limit: 100 })
+    const visible = await payload.find({ collection: 'users', overrideAccess: false, user: asEditor, limit: 100 })
     expect(visible.docs.map((u) => u.id)).toEqual([editor.id])
 
     const self = await payload.update({
@@ -164,12 +166,12 @@ describe('роли', () => {
       id: editor.id,
       data: { role: 'admin' },
       overrideAccess: false,
-      user: editor,
+      user: asEditor,
     })
     expect(self.role).toBe('editor')
 
     await expect(
-      payload.updateGlobal({ slug: 'site-settings', data: { tagline: 'взлом' }, overrideAccess: false, user: editor }),
+      payload.updateGlobal({ slug: 'site-settings', data: { tagline: 'взлом' }, overrideAccess: false, user: asEditor }),
     ).rejects.toThrow()
 
     // а материалы редактор создавать может
@@ -178,7 +180,7 @@ describe('роли', () => {
       data: { ...base(), type: 'feature', _status: 'draft' },
       draft: true,
       overrideAccess: false,
-      user: editor,
+      user: asEditor,
     })
     cleanup.push({ collection: 'articles', id: article.id })
     expect(article.id).toBeTruthy()

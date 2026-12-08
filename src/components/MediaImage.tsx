@@ -15,11 +15,19 @@ type Props = {
   fill?: boolean
 }
 
+// Payload отдаёт адрес файла с доменом сайта (http://site/api/media/file/...).
+// Оптимизатор next/image принимает свои картинки только по относительному
+// адресу - домен убираем.
+export function mediaPath(url: string | null | undefined): string | null {
+  if (!url) return null
+  return url.replace(/^https?:\/\/[^/]+(?=\/api\/media\/)/, '')
+}
+
 // Картинка из медиатеки: нужный размер, alt и точка фокуса.
 export function MediaImage({ media, size, sizes, className, priority, fill }: Props) {
   if (!media) return null
   const variant = size ? media.sizes?.[size] : undefined
-  const src = variant?.url || media.url
+  const src = mediaPath(variant?.url || media.url)
   if (!src) return null
 
   const objectPosition =
