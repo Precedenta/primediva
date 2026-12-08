@@ -1,0 +1,51 @@
+# Зависимости
+node_modules/
+.pnpm-store/
+
+# Сборка Next.js и Payload
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# Секреты: в репозитории только .env.example
+.env
+.env.*
+!.env.example
+
+# Медиа: оригиналы фото не хранятся в git (TZ.md, раздел 1) - только в S3
+/media/
+/public/media/
+
+# Тесты и проверки
+coverage/
+playwright-report/
+test-results/
+blob-report/
+/playwright/.cache/
+.lighthouseci/
+
+# Дампы базы и бэкапы
+/backups/
+*.dump
+*.sql.gz
+
+# Логи
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Редакторы и система
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# Личные настройки Claude Code
+.claude/settings.local.json
