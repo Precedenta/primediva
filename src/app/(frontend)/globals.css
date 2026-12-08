@@ -1,0 +1,39 @@
+@import 'tailwindcss';
+
+/* Каркас без дизайна: системные шрифты, только чтобы проверить структуру.
+   Шрифты и стиль - на шаге дизайна (только локальные шрифты). */
+@theme {
+  --font-serif: Georgia, 'Times New Roman', serif;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  @apply bg-white font-sans text-neutral-900 antialiased;
+}
+
+/* Текст материалов и страниц */
+.rich-text p {
+  @apply my-5 text-lg leading-relaxed;
+}
+.rich-text h2 {
+  @apply mt-12 mb-4 font-serif text-3xl leading-tight;
+}
+.rich-text h3 {
+  @apply mt-10 mb-3 font-serif text-2xl leading-tight;
+}
+.rich-text ul {
+  @apply my-5 list-disc pl-6 text-lg;
+}
+.rich-text ol {
+  @apply my-5 list-decimal pl-6 text-lg;
+}
+.rich-text a {
+  @apply underline underline-offset-4;
+}
+.rich-text blockquote {
+  @apply my-8 border-l-2 border-neutral-900 pl-5 italic;
+}

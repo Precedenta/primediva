@@ -49,3 +49,6 @@ Thumbs.db
 
 # Личные настройки Claude Code
 .claude/settings.local.json
+
+# Скриншоты проверок Playwright (прикладываются к PR как артефакты CI)
+/screenshots/
