@@ -56,7 +56,11 @@ CHANGED=0
 
 log() { printf '\n==> %s\n' "$*"; }
 die() { printf '\nОШИБКА: %s\n' "$*" >&2; exit 1; }
-trap 'rc=$?; printf "\nОШИБКА: команда на строке %s завершилась с кодом %s\n" "$LINENO" "$rc" >&2' ERR
+on_error() {
+  local rc=$?
+  printf '\nОШИБКА: команда на строке %s завершилась с кодом %s\n' "$1" "$rc" >&2
+}
+trap 'on_error $LINENO' ERR
 
 usage() {
   cat <<'EOF'
