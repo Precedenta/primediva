@@ -1,3 +1,4 @@
+import path from 'path'
 import type { CollectionConfig } from 'payload'
 
 import { anyone, isLoggedIn } from '@/access'
@@ -19,6 +20,8 @@ export const Media: CollectionConfig = {
     delete: isLoggedIn,
   },
   upload: {
+    // Папка для файлов, пока нет S3 (шаг 3): в контейнере - том /app/media.
+    staticDir: process.env.MEDIA_DIR || path.resolve(process.cwd(), 'media'),
     mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif'],
     // Точка фокуса: при кадрировании под разные форматы важное остаётся в кадре.
     focalPoint: true,

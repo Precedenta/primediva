@@ -270,6 +270,16 @@ EOF
     || die "у $DEPLOY_USER нет ни одного ключа: передайте его в DEPLOY_SSH_KEYS"
 }
 
+setup_app_dirs() {
+  log "Папки сайта /srv/primediva"
+  # caddy, production, staging - настройки и .env окружений (infra/README.md);
+  # _deploy - файлы, которые присылает выкладка из GitHub Actions.
+  local dir
+  for dir in /srv/primediva /srv/primediva/caddy /srv/primediva/production /srv/primediva/staging; do
+    install -d -m 750 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$dir"
+  done
+}
+
 setup_firewall() {
   log "Брандмауэр ufw: открыты 22, 80, 443"
   # Сначала разрешаем SSH и только потом включаем ufw - иначе потеряем доступ.
@@ -424,6 +434,7 @@ main() {
   setup_journald
   setup_docker
   setup_deploy_user
+  setup_app_dirs
   setup_firewall
   setup_fail2ban
   # SSH уже закрывали раньше - поддерживаем закрытым (и чиним, если образ

@@ -8,6 +8,8 @@ const dirname = path.dirname(__filename)
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Компактная сборка для Docker-образа (только нужные файлы).
+  output: 'standalone',
   images: {
     // Картинки только свои (медиатека Payload), никаких внешних источников.
     localPatterns: [{ pathname: '/api/media/file/**' }],
