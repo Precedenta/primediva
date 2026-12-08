@@ -108,7 +108,9 @@ preflight() {
 install_packages() {
   log "Обновление системы и базовые пакеты"
   apt_get update
-  apt_get upgrade
+  # full-upgrade, а не upgrade: иначе новое ядро с исправлениями
+  # безопасности откладывается ("kept back").
+  apt_get full-upgrade
   apt_get install ufw fail2ban unattended-upgrades ca-certificates curl gnupg
 }
 
@@ -199,7 +201,7 @@ EOF
   if ((CHANGED)) || ! dpkg -s docker-ce >/dev/null 2>&1; then
     apt_get update
   fi
-  # Сборка образов идёт в GitHub Actions, поэтому buildx на сервер не ставим.
+  # Образы на сервере не собираем (сборка - в GitHub Actions), только запускаем.
   apt_get install docker-ce docker-ce-cli containerd.io docker-compose-plugin
 
   # Ротация логов контейнеров: не больше 3 файлов по 10 МБ на контейнер.
