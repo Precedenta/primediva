@@ -1,6 +1,6 @@
 import Link from 'next/link'
 
-import { ArticleCard } from '@/components/ArticleCard'
+import { ArticleCard, CardRow } from '@/components/ArticleCard'
 import { Marquee } from '@/components/fx/Marquee'
 import { SplitWords } from '@/components/fx/SplitWords'
 import { IssueCard, PopCover } from '@/components/Issue'
@@ -45,13 +45,13 @@ function LeadStory({ article }: { article: Article }) {
           </div>
         </div>
       </div>
-      <div className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/20 to-ink/5" />
+      <div className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/35 to-ink/10" />
 
       <Container className="relative flex h-full flex-col justify-end pb-12 lg:pb-16">
         <div className="max-w-6xl" data-depth="7">
           <p className="eyebrow rise flex flex-wrap gap-x-4 text-paper/80" style={delay(150)}>
             {rubric ? <span>{rubric.title}</span> : null}
-            <span className="text-champagne">{TYPE_LABELS[article.type]}</span>
+            <span className="text-blush">{TYPE_LABELS[article.type]}</span>
           </p>
           <h2 id="lead-title" className="display mt-5 text-[2.9rem] lg:text-[6.6rem]">
             <Link href={href} data-cursor="Читать">
@@ -169,7 +169,7 @@ function CurrentIssue({ issue }: { issue: Issue }) {
     >
       <span
         aria-hidden="true"
-        className="display pointer-events-none absolute -right-[3vw] top-[8%] select-none text-[44vw] leading-[0.8] text-paper/[0.045] lg:text-[34vw]"
+        className="display pointer-events-none absolute -bottom-[4vw] -right-[2vw] select-none text-[44vw] leading-[0.8] text-paper/[0.045] lg:text-[30vw]"
         data-depth="-26"
       >
         {pad2(issue.number)}
@@ -182,7 +182,7 @@ function CurrentIssue({ issue }: { issue: Issue }) {
           <p className="eyebrow mt-5 hidden text-paper/35 lg:block">Наведите на обложку</p>
         </div>
         <div className="lg:col-span-5 lg:col-start-8">
-          <p className="eyebrow text-champagne" data-reveal="">
+          <p className="eyebrow text-blush" data-reveal="">
             Номер {pad2(issue.number)} · {formatMonth(issue.releaseDate)}
           </p>
           <h2
@@ -211,7 +211,7 @@ function CurrentIssue({ issue }: { issue: Issue }) {
                   data-reveal=""
                   style={delay(200 + i * 90)}
                 >
-                  <span className="eyebrow pt-2 text-champagne">{pad2(i + 1)}</span>
+                  <span className="eyebrow pt-2 text-blush">{pad2(i + 1)}</span>
                   <span className="font-serif text-[1.6rem] leading-tight lg:text-[1.9rem]">
                     {line.text}
                   </span>
@@ -253,16 +253,7 @@ function RubricSection({
           description={rubric.description}
           link={{ href: `/${rubric.slug}`, label: 'Все материалы' }}
         />
-        <div className="rail lg:mx-0 lg:grid-flow-row lg:auto-cols-auto lg:grid-cols-3 lg:gap-10 lg:overflow-visible lg:px-0">
-          {articles.map((article, i) => (
-            <ArticleCard
-              key={article.id}
-              article={article}
-              revealDelay={i * 110}
-              className={i === 1 ? 'lg:mt-14' : undefined}
-            />
-          ))}
-        </div>
+        <CardRow articles={articles} />
       </section>
     </Container>
   )

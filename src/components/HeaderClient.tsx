@@ -146,7 +146,7 @@ export function MobileMenu({ items, note }: { items: NavItem[]; note?: string | 
                   onClick={() => setOpen(false)}
                   tabIndex={open ? 0 : -1}
                   aria-current={isCurrent(pathname, item.href) ? 'page' : undefined}
-                  className="display flex items-baseline gap-4 py-1 text-[2.9rem] aria-[current=page]:italic aria-[current=page]:text-champagne"
+                  className="display flex items-baseline gap-4 py-1 text-[2.9rem] aria-[current=page]:italic aria-[current=page]:text-blush"
                 >
                   <span className="eyebrow w-6 text-paper/40">
                     {String(i + 1).padStart(2, '0')}
@@ -183,7 +183,7 @@ export function MobileMenu({ items, note }: { items: NavItem[]; note?: string | 
           <span className="h-px w-6 bg-current" />
           <span className="h-px w-4 bg-current" />
         </span>
-        <span className="eyebrow">Меню</span>
+        <span className="eyebrow sr-only sm:not-sr-only">Меню</span>
       </button>
       {mounted ? createPortal(overlay, document.body) : null}
     </>

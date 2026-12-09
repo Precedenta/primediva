@@ -11,21 +11,28 @@ export const TYPE_LABELS: Record<Article['type'], string> = {
 
 const MSK = 'Europe/Moscow'
 
+// «8 декабря 2026 г.» -> «8 декабря 2026»: в журнальных подписях «г.» лишнее.
+const noYearMark = (s: string) => s.replace(/\s*г\.$/, '')
+
 export function formatDate(date: string | null | undefined): string | null {
   if (!date) return null
-  return new Intl.DateTimeFormat('ru-RU', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: MSK,
-  }).format(new Date(date))
+  return noYearMark(
+    new Intl.DateTimeFormat('ru-RU', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      timeZone: MSK,
+    }).format(new Date(date)),
+  )
 }
 
 // «декабрь 2026»
 export function formatMonth(date: string | null | undefined): string {
   if (!date) return ''
-  return new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric', timeZone: MSK }).format(
-    new Date(date),
+  return noYearMark(
+    new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric', timeZone: MSK }).format(
+      new Date(date),
+    ),
   )
 }
 

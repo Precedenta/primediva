@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { notFound, permanentRedirect } from 'next/navigation'
 import type { ReactNode } from 'react'
 
-import { ArticleCard } from '@/components/ArticleCard'
+import { CardRow } from '@/components/ArticleCard'
 import { Blocks } from '@/components/Blocks'
 import { Frame } from '@/components/Frame'
 import { SplitWords } from '@/components/fx/SplitWords'
@@ -71,7 +71,7 @@ function Kicker({
           {rubric.title}
         </Link>
       ) : null}
-      <span className={tone === 'light' ? 'text-champagne' : 'text-accent'}>
+      <span className={tone === 'light' ? 'text-blush' : 'text-accent'}>
         {TYPE_LABELS[article.type]}
       </span>
     </p>
@@ -112,7 +112,7 @@ function CoverHero({ article, rubric, hero, minutes }: HeroProps) {
           </div>
         </div>
       </div>
-      <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/25 to-ink/10" />
+      <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/45 to-ink/15" />
       <div className="relative mx-auto flex h-full max-w-5xl flex-col items-center justify-end px-5 pb-14 text-center lg:pb-20">
         <Kicker article={article} rubric={rubric} tone="light" />
         <h1 className="display mt-6 text-[2.8rem] lg:text-[6rem]">
@@ -315,16 +315,7 @@ export default async function ArticlePage({ params }: Props) {
               title="Читайте также"
               link={rubric ? { href: `/${rubric.slug}`, label: 'Вся рубрика' } : undefined}
             />
-            <div className="rail lg:mx-0 lg:grid-flow-row lg:auto-cols-auto lg:grid-cols-3 lg:gap-10 lg:overflow-visible lg:px-0">
-              {related.map((item, i) => (
-                <ArticleCard
-                  key={item.id}
-                  article={item}
-                  revealDelay={i * 110}
-                  className={i === 1 ? 'lg:mt-14' : undefined}
-                />
-              ))}
-            </div>
+            <CardRow articles={related} />
           </aside>
         </Container>
       ) : null}

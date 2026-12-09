@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { pad2, pluralRu, readingMinutes, readingTimeLabel } from '@/lib/format'
+import {
+  formatDate,
+  formatMonth,
+  pad2,
+  pluralRu,
+  readingMinutes,
+  readingTimeLabel,
+} from '@/lib/format'
 import type { Article } from '@/payload-types'
 
 const FORMS = ['минута', 'минуты', 'минут'] as const
@@ -60,5 +67,13 @@ describe('pad2', () => {
   it('дополняет до двух цифр', () => {
     expect(pad2(1)).toBe('01')
     expect(pad2(12)).toBe('12')
+  })
+})
+
+describe('даты', () => {
+  it('без «г.» в конце, по московскому времени', () => {
+    expect(formatDate('2026-12-07T22:30:00.000Z')).toBe('8 декабря 2026')
+    expect(formatMonth('2026-12-01T09:00:00.000Z')).toBe('декабрь 2026')
+    expect(formatDate(null)).toBeNull()
   })
 })
