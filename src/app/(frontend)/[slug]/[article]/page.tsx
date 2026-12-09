@@ -1,25 +1,23 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound, permanentRedirect } from 'next/navigation'
+import type { ReactNode } from 'react'
 
-import { ArticleCard } from '@/components/ArticleCard'
+import { CardRow } from '@/components/ArticleCard'
 import { Blocks } from '@/components/Blocks'
+import { Frame } from '@/components/Frame'
+import { SplitWords } from '@/components/fx/SplitWords'
 import { MediaImage } from '@/components/MediaImage'
+import { Container, SectionHead } from '@/components/Section'
 import { adDisclosureLine, isAdvertisement } from '@/lib/adMarking'
+import { delay } from '@/lib/cx'
 import { articleHref, asDoc, asMedia, getArticleBySlug, getArticles } from '@/lib/data'
-import type { Article, Person, Rubric } from '@/payload-types'
+import { formatDate, readingMinutes, readingTimeLabel, TYPE_LABELS } from '@/lib/format'
+import type { Article, Media, Person, Rubric } from '@/payload-types'
 
 export const dynamic = 'force-dynamic'
 
 type Props = { params: Promise<{ slug: string; article: string }> }
-
-const TYPE_LABELS: Record<Article['type'], string> = {
-  cover_story: 'Главная история',
-  interview: 'Интервью',
-  feature: 'Статья',
-  topical: 'Злободневное',
-  partner: 'Партнёрский материал',
-}
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const article = await getArticleBySlug((await params).article)
@@ -30,10 +28,194 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 }
 
-function formatDate(date: string | null | undefined) {
-  if (!date) return null
-  return new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Moscow' }).format(
-    new Date(date),
+function PhotoCredit({ media, className }: { media: Media | null; className?: string }) {
+  if (!media?.caption && !media?.photographer) return null
+  return (
+    <p className={className}>
+      {media.caption}
+      {media.caption && media.photographer ? ' · ' : null}
+      {media.photographer ? `Фото: ${media.photographer}` : null}
+    </p>
+  )
+}
+
+// Подпись над заголовком: «Реклама», рубрика, тип материала.
+function Kicker({
+  article,
+  rubric,
+  tone = 'dark',
+}: {
+  article: Article
+  rubric: Rubric | null
+  tone?: 'dark' | 'light'
+}) {
+  const isAd = isAdvertisement(article)
+  return (
+    <p
+      className="eyebrow rise flex flex-wrap items-center justify-center gap-x-4 gap-y-2"
+      style={delay(100)}
+    >
+      {isAd ? (
+        <span
+          className={
+            tone === 'light'
+              ? 'border border-paper px-2 py-1'
+              : 'border border-ink px-2 py-1 text-ink'
+          }
+        >
+          Реклама
+        </span>
+      ) : null}
+      {rubric ? (
+        <Link href={`/${rubric.slug}`} className="link-line">
+          {rubric.title}
+        </Link>
+      ) : null}
+      <span className={tone === 'light' ? 'text-blush' : 'text-accent'}>
+        {TYPE_LABELS[article.type]}
+      </span>
+    </p>
+  )
+}
+
+function Byline({
+  article,
+  minutes,
+  className,
+}: {
+  article: Article
+  minutes: number
+  className?: string
+}) {
+  const parts = [formatDate(article.publishedAt), readingTimeLabel(minutes)].filter(Boolean)
+  if (!parts.length) return null
+  return (
+    <p className={className} style={delay(900)}>
+      {parts.map((part, i) => (
+        <span key={i}>
+          {i > 0 ? <span className="mx-3 opacity-50">·</span> : null}
+          {part}
+        </span>
+      ))}
+    </p>
+  )
+}
+
+// Главная история: фото на весь экран, заголовок поверх.
+function CoverHero({ article, rubric, hero, minutes }: HeroProps) {
+  return (
+    <header className="relative h-[calc(100svh-var(--header-h))] min-h-[36rem] overflow-hidden bg-ink text-paper">
+      <div className="hero-scroll absolute inset-0">
+        <div className="absolute -inset-8" data-depth="-14">
+          <div className="hero-zoom absolute inset-0">
+            <MediaImage media={hero} size="landscape" fill priority sizes="100vw" />
+          </div>
+        </div>
+      </div>
+      <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/45 to-ink/15" />
+      <div className="relative mx-auto flex h-full max-w-5xl flex-col items-center justify-end px-5 pb-14 text-center lg:pb-20">
+        <Kicker article={article} rubric={rubric} tone="light" />
+        <h1 className="display mt-6 text-[2.8rem] lg:text-[6rem]">
+          <SplitWords text={article.title} delay={250} />
+        </h1>
+        {article.subtitle ? (
+          <p
+            className="rise mt-6 max-w-2xl font-serif text-xl italic text-paper/80 lg:text-[1.75rem]"
+            style={delay(750)}
+          >
+            {article.subtitle}
+          </p>
+        ) : null}
+        <Byline article={article} minutes={minutes} className="eyebrow rise mt-8 text-paper/60" />
+      </div>
+    </header>
+  )
+}
+
+// Интервью: фото и заголовок рядом (на телефоне - друг под другом).
+function SplitHero({ article, rubric, hero, minutes }: HeroProps) {
+  return (
+    <header className="grid lg:min-h-[calc(100svh-var(--header-h))] lg:grid-cols-2">
+      <div className="relative h-[72svh] overflow-hidden bg-sand lg:h-auto lg:min-h-[calc(100svh-var(--header-h))]">
+        <div className="absolute -inset-6" data-depth="-10">
+          <div className="hero-zoom absolute inset-0">
+            <MediaImage
+              media={hero}
+              size="portrait"
+              fill
+              priority
+              sizes="(min-width: 1024px) 50vw, 100vw"
+            />
+          </div>
+        </div>
+      </div>
+      <div className="flex flex-col items-center justify-center px-5 py-14 text-center lg:px-16 lg:py-20">
+        <Kicker article={article} rubric={rubric} />
+        <h1 className="display mt-6 text-[2.7rem] lg:text-[4.6rem]">
+          <SplitWords text={article.title} delay={250} />
+        </h1>
+        {article.subtitle ? (
+          <p
+            className="rise mt-6 max-w-xl font-serif text-xl italic text-muted lg:text-2xl"
+            style={delay(750)}
+          >
+            {article.subtitle}
+          </p>
+        ) : null}
+        <Byline article={article} minutes={minutes} className="eyebrow rise mt-8 text-muted" />
+        <PhotoCredit media={hero} className="eyebrow rise mt-10 text-[0.625rem] text-muted/70" />
+      </div>
+    </header>
+  )
+}
+
+// Обычный материал: сначала заголовок, затем широкое фото.
+function StandardHero({ article, rubric, hero, minutes }: HeroProps) {
+  return (
+    <header>
+      <div className="mx-auto max-w-5xl px-5 pt-14 text-center lg:pt-24">
+        <Kicker article={article} rubric={rubric} />
+        <h1 className="display mt-6 text-[2.6rem] lg:text-[5rem]">
+          <SplitWords text={article.title} delay={200} />
+        </h1>
+        {article.subtitle ? (
+          <p
+            className="rise mx-auto mt-6 max-w-2xl font-serif text-xl italic text-muted lg:text-2xl"
+            style={delay(700)}
+          >
+            {article.subtitle}
+          </p>
+        ) : null}
+        <Byline article={article} minutes={minutes} className="eyebrow rise mt-8 text-muted" />
+      </div>
+      {hero ? (
+        <figure className="mx-auto mt-12 max-w-[1400px] px-5 lg:mt-16 lg:px-10">
+          <div className="rise" style={delay(500)}>
+            <Frame parallax className="aspect-[4/5] sm:aspect-[3/2]">
+              <MediaImage
+                media={hero}
+                size="landscape"
+                fill
+                priority
+                sizes="(min-width: 1400px) 1400px, 100vw"
+              />
+            </Frame>
+          </div>
+          <PhotoCredit media={hero} className="eyebrow mt-3 text-[0.625rem] text-muted" />
+        </figure>
+      ) : null}
+    </header>
+  )
+}
+
+type HeroProps = { article: Article; rubric: Rubric | null; hero: Media | null; minutes: number }
+
+function Section({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="mt-14 border-t border-line pt-6">
+      <p className="eyebrow mb-4 text-muted">{label}</p>
+      {children}
+    </div>
   )
 }
 
@@ -48,113 +230,94 @@ export default async function ArticlePage({ params }: Props) {
 
   const isAd = isAdvertisement(article)
   const erid = isAd ? article.advertising?.erid : null
-  const longForm = article.type === 'interview' || article.type === 'cover_story'
   const hero = asMedia(article.heroImage)
-  const people = (article.people ?? []).map((p) => asDoc<Person>(p)).filter((p): p is Person => Boolean(p))
+  const people = (article.people ?? [])
+    .map((p) => asDoc<Person>(p))
+    .filter((p): p is Person => Boolean(p))
+  const minutes = readingMinutes(article.content, [article.lead])
 
   const related = rubric
-    ? await getArticles({ where: { rubric: { equals: rubric.id }, id: { not_equals: article.id } }, limit: 3 })
+    ? await getArticles({
+        where: { rubric: { equals: rubric.id }, id: { not_equals: article.id } },
+        limit: 3,
+      })
     : []
 
-  const heading = (
-    <header className={longForm ? 'mx-auto max-w-3xl px-5 pt-10 text-center' : 'mx-auto max-w-3xl px-5 pt-10'}>
-      {isAd ? (
-        <p className="mb-4 inline-block border border-neutral-900 px-2 py-1 text-xs uppercase tracking-widest">Реклама</p>
-      ) : null}
-      <p className="text-xs uppercase tracking-widest text-neutral-500">
-        {rubric ? (
-          <Link href={`/${rubric.slug}`} className="hover:underline">
-            {rubric.title}
-          </Link>
-        ) : null}
-        {rubric ? ' · ' : null}
-        {TYPE_LABELS[article.type]}
-      </p>
-      <h1 className="mt-4 font-serif text-4xl leading-tight md:text-6xl">{article.title}</h1>
-      {article.subtitle ? <p className="mt-4 font-serif text-2xl text-neutral-700">{article.subtitle}</p> : null}
-      {article.lead ? <p className="mt-8 text-xl leading-relaxed">{article.lead}</p> : null}
-      {formatDate(article.publishedAt) ? (
-        <p className="mt-6 text-sm text-neutral-500">{formatDate(article.publishedAt)}</p>
-      ) : null}
-    </header>
-  )
-
-  const heroFigure = hero ? (
-    <figure className={longForm ? '' : 'mx-auto mt-10 max-w-5xl px-5'}>
-      <div className={longForm ? 'relative h-[85svh] min-h-[420px] w-full bg-neutral-200' : 'relative aspect-[3/2] w-full bg-neutral-200'}>
-        <MediaImage media={hero} size="landscape" fill priority sizes={longForm ? '100vw' : '(min-width: 1024px) 1024px, 100vw'} />
-      </div>
-      {hero.caption || hero.photographer ? (
-        <figcaption className="mx-auto mt-2 max-w-5xl px-5 text-sm text-neutral-500">
-          {hero.caption}
-          {hero.caption && hero.photographer ? ' ' : null}
-          {hero.photographer ? `Фото: ${hero.photographer}` : null}
-        </figcaption>
-      ) : null}
-    </figure>
-  ) : null
+  const heroProps: HeroProps = { article, rubric, hero, minutes }
+  const Hero = !hero
+    ? StandardHero
+    : article.type === 'cover_story'
+      ? CoverHero
+      : article.type === 'interview'
+        ? SplitHero
+        : StandardHero
 
   return (
     <article>
-      {/* Интервью и главная история: крупное фото на первый экран. */}
-      {longForm ? (
-        <>
-          {heroFigure}
-          {heading}
-        </>
-      ) : (
-        <>
-          {heading}
-          {heroFigure}
-        </>
-      )}
+      <div className="read-progress" aria-hidden="true" />
+      <Hero {...heroProps} />
 
-      <div className="mx-auto max-w-3xl px-5 pt-10">
-        <Blocks blocks={article.content} erid={erid} />
-
-        {people.length ? (
-          <p className="mt-12 text-sm">
-            <span className="uppercase tracking-widest text-neutral-500">Герои: </span>
-            {people.map((person, i) => (
-              <span key={person.id}>
-                {i > 0 ? ', ' : null}
-                <Link href={`/people/${person.slug}`} className="underline underline-offset-4">
-                  {person.name}
-                </Link>
-              </span>
-            ))}
+      <div className="mx-auto max-w-[42.5rem] px-5 pt-14 lg:pt-20">
+        {article.lead ? (
+          <p
+            className="mb-12 font-serif text-[1.6rem] leading-snug text-ink lg:text-[2rem]"
+            data-reveal=""
+          >
+            {article.lead}
           </p>
         ) : null}
 
+        <Blocks blocks={article.content} erid={erid} dropCap />
+
+        {people.length ? (
+          <Section label="Герои материала">
+            <ul className="flex flex-wrap gap-x-6 gap-y-2 font-serif text-2xl">
+              {people.map((person) => (
+                <li key={person.id}>
+                  <Link href={`/people/${person.slug}`} className="link-line">
+                    {person.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        ) : null}
+
         {article.credits?.length ? (
-          <dl className="mt-12 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 border-t border-neutral-200 pt-6 text-sm">
-            {article.credits.map((credit) => (
-              <div key={credit.id ?? `${credit.role}-${credit.name}`} className="contents">
-                <dt className="text-neutral-500">{credit.role}</dt>
-                <dd>{credit.name}</dd>
-              </div>
-            ))}
-          </dl>
+          <Section label="Над материалом работали">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-8 gap-y-2 text-sm">
+              {article.credits.map((credit) => (
+                <div key={credit.id ?? `${credit.role}-${credit.name}`} className="contents">
+                  <dt className="text-muted">{credit.role}</dt>
+                  <dd className="text-ink">{credit.name}</dd>
+                </div>
+              ))}
+            </dl>
+          </Section>
         ) : null}
 
         {isAd && article.advertising ? (
-          <p className="mt-12 border-t border-neutral-200 pt-6 text-sm text-neutral-600" data-testid="ad-disclosure">
+          <p
+            className="mt-14 border-t border-line pt-6 text-sm leading-relaxed text-muted"
+            data-testid="ad-disclosure"
+          >
             {adDisclosureLine(article.advertising)}
           </p>
         ) : null}
       </div>
 
       {related.length ? (
-        <aside aria-labelledby="related" className="mx-auto mt-20 max-w-7xl border-t border-neutral-900 px-5 pt-10">
-          <h2 id="related" className="mb-8 text-sm uppercase tracking-widest">
-            Читайте также
-          </h2>
-          <div className="grid grid-cols-1 gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-            {related.map((item) => (
-              <ArticleCard key={item.id} article={item} />
-            ))}
-          </div>
-        </aside>
+        <Container className="pt-28 lg:pt-40">
+          <aside aria-labelledby="related">
+            <SectionHead
+              id="related"
+              eyebrow={rubric?.title}
+              title="Читайте также"
+              link={rubric ? { href: `/${rubric.slug}`, label: 'Вся рубрика' } : undefined}
+            />
+            <CardRow articles={related} />
+          </aside>
+        </Container>
       ) : null}
     </article>
   )

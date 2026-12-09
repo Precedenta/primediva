@@ -1,10 +1,15 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
-import { IssueCover } from '@/components/Issue'
-import { articleHref, asDoc, getArticles, getIssueBySlug } from '@/lib/data'
-import type { Rubric } from '@/payload-types'
+import { SplitWords } from '@/components/fx/SplitWords'
+import { PopCover } from '@/components/Issue'
+import { type ContentsItem, IssueContents } from '@/components/IssueContents'
+import { Container, SectionHead } from '@/components/Section'
+import { isAdvertisement } from '@/lib/adMarking'
+import { delay } from '@/lib/cx'
+import { articleHref, asDoc, asMedia, getArticles, getIssueBySlug } from '@/lib/data'
+import { formatMonth, pad2, pluralRu } from '@/lib/format'
+import type { Person, Rubric } from '@/payload-types'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,38 +29,79 @@ export default async function IssuePage({ params }: Props) {
     sort: 'issueOrder',
     limit: 100,
   })
+  const person = asDoc<Person>(issue.cover?.person)
+  const items: ContentsItem[] = articles.map((article) => ({
+    id: article.id,
+    href: articleHref(article),
+    title: article.title,
+    subtitle: article.subtitle,
+    rubric: asDoc<Rubric>(article.rubric)?.title,
+    isAd: isAdvertisement(article),
+    image: asMedia(article.heroImage),
+  }))
 
   return (
-    <div className="mx-auto max-w-7xl px-5 py-10">
-      <h1 className="sr-only">
-        {issue.title}, номер {issue.number}
-      </h1>
-      <IssueCover issue={issue} priority linked={false} />
+    <Container className="pt-10 lg:pt-20">
+      <header className="grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
+        <div className="rise lg:col-span-5" style={delay(200)}>
+          <PopCover
+            media={asMedia(issue.cover?.image)}
+            priority
+            sizes="(min-width: 1024px) 40vw, 90vw"
+          />
+        </div>
+        <div className="lg:col-span-6 lg:col-start-7">
+          <p className="eyebrow rise text-accent" style={delay(100)}>
+            Номер {pad2(issue.number)} · {formatMonth(issue.releaseDate)}
+          </p>
+          <h1 className="display mt-5 text-[3.8rem] lg:text-[7.5rem]">
+            <SplitWords text={issue.title} delay={250} />
+            <span className="sr-only">, номер {issue.number}</span>
+          </h1>
+          {person ? (
+            <p
+              className="rise mt-5 font-serif text-xl italic text-muted lg:text-2xl"
+              style={delay(600)}
+            >
+              На обложке - {person.name}
+            </p>
+          ) : null}
+          {issue.cover?.lines?.length ? (
+            <ul className="mt-10 border-t border-line">
+              {issue.cover.lines.map((line, i) => (
+                <li
+                  key={line.id ?? line.text}
+                  className="rise flex gap-5 border-b border-line py-4"
+                  style={delay(700 + i * 90)}
+                >
+                  <span className="eyebrow pt-2 text-accent">{pad2(i + 1)}</span>
+                  <span className="font-serif text-[1.45rem] leading-tight lg:text-[1.7rem]">
+                    {line.text}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      </header>
 
-      <section aria-labelledby="contents" className="mx-auto mt-16 max-w-3xl">
-        <h2 id="contents" className="mb-6 text-sm uppercase tracking-widest">
-          В номере
-        </h2>
-        {articles.length ? (
-          <ol className="divide-y divide-neutral-200 border-y border-neutral-900">
-            {articles.map((article) => (
-              <li key={article.id} className="py-5">
-                <Link href={articleHref(article)} className="group block">
-                  <span className="text-xs uppercase tracking-widest text-neutral-500">
-                    {asDoc<Rubric>(article.rubric)?.title}
-                  </span>
-                  <span className="mt-1 block font-serif text-2xl leading-tight group-hover:underline">
-                    {article.title}
-                  </span>
-                  {article.subtitle ? <span className="mt-1 block text-neutral-600">{article.subtitle}</span> : null}
-                </Link>
-              </li>
-            ))}
-          </ol>
+      <section aria-labelledby="contents" className="pt-28 lg:pt-44">
+        <SectionHead
+          id="contents"
+          eyebrow={
+            items.length
+              ? `${items.length} ${pluralRu(items.length, ['материал', 'материала', 'материалов'])}`
+              : undefined
+          }
+          title="В номере"
+          className="border-b-0 lg:mb-10"
+        />
+        {items.length ? (
+          <IssueContents items={items} />
         ) : (
-          <p className="text-neutral-500">Материалы номера скоро появятся.</p>
+          <p className="font-serif text-2xl italic text-muted">Материалы номера скоро появятся.</p>
         )}
       </section>
-    </div>
+    </Container>
   )
 }

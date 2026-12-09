@@ -24,7 +24,7 @@ export async function seed(payload: Payload): Promise<void> {
     name: string,
     alt: string,
     shape: { width: number; height: number },
-    colors: { from: string; to: string; figure?: string },
+    colors: { from: string; to: string; figure?: string; variant?: number },
     photographer = 'Демо-фото',
   ) => {
     const data = await placeholderJpeg({ ...shape, ...colors })
@@ -35,29 +35,47 @@ export async function seed(payload: Payload): Promise<void> {
     })
   }
 
-  const cover = await image('cover-dekabr', 'Анна Северова на обложке декабрьского номера', PORTRAIT, {
-    from: '#e9d8c4',
-    to: '#b88a6a',
-    figure: '#5b3b2c',
-  })
+  const cover = await image(
+    'cover-dekabr',
+    'Анна Северова на обложке декабрьского номера',
+    PORTRAIT,
+    {
+      from: '#e9d8c4',
+      to: '#b88a6a',
+      variant: 1,
+      figure: '#5b3b2c',
+    },
+  )
   const annaHero = await image('anna-hero', 'Анна Северова в своём офисе', LANDSCAPE, {
     from: '#d9c7b8',
     to: '#8a6f5e',
+    variant: 2,
     figure: '#3d2a21',
   })
   const mariaHero = await image('maria-hero', 'Мария Лебедева за кулисами театра', LANDSCAPE, {
     from: '#2f2a3a',
     to: '#7a6c8f',
+    variant: 3,
     figure: '#15121c',
   })
-  const styleHero = await image('style-hero', 'Пальто, шарф и кожаная сумка на светлом фоне', LANDSCAPE, {
-    from: '#efe9e1',
-    to: '#c9bba9',
-  })
-  const partnerHero = await image('partner-hero', 'Зимний образ из капсульной коллекции', LANDSCAPE, {
-    from: '#dfe4e8',
-    to: '#8d9aa5',
-  })
+  const styleHero = await image(
+    'style-hero',
+    'Пальто, шарф и кожаная сумка на светлом фоне',
+    LANDSCAPE,
+    {
+      from: '#efe9e1',
+      to: '#c9bba9',
+    },
+  )
+  const partnerHero = await image(
+    'partner-hero',
+    'Зимний образ из капсульной коллекции',
+    LANDSCAPE,
+    {
+      from: '#dfe4e8',
+      to: '#8d9aa5',
+    },
+  )
   const topicalHero = await image('topical-hero', 'Вечерний город зимой', LANDSCAPE, {
     from: '#1f2a36',
     to: '#56708a',
@@ -65,16 +83,19 @@ export async function seed(payload: Payload): Promise<void> {
   const chefHero = await image('chef-hero', 'Илья Громов на кухне своего ресторана', LANDSCAPE, {
     from: '#e7dccb',
     to: '#a4825a',
+    variant: 4,
     figure: '#4a3420',
   })
   const gallery1 = await image('gallery-1', 'Анна Северова на прогулке', PORTRAIT, {
     from: '#f1e6da',
     to: '#c7a689',
+    variant: 5,
     figure: '#6b4a37',
   })
   const gallery2 = await image('gallery-2', 'Анна Северова с книгой', PORTRAIT, {
     from: '#e4ddd5',
     to: '#9c8a7a',
+    variant: 6,
     figure: '#4b3d33',
   })
 
@@ -82,9 +103,19 @@ export async function seed(payload: Payload): Promise<void> {
   const rubric = async (title: string, slug: string, order: number, description: string) =>
     payload.create({ collection: 'rubrics', data: { title, slug, order, description } })
 
-  const people = await rubric('Люди', S.rubrics.people, 1, 'Истории тех, кто построил свою жизнь сам.')
+  const people = await rubric(
+    'Люди',
+    S.rubrics.people,
+    1,
+    'Истории тех, кто построил свою жизнь сам.',
+  )
   const style = await rubric('Стиль', S.rubrics.style, 2, 'Мода, красота и вещи, которые остаются.')
-  const culture = await rubric('Культура', S.rubrics.culture, 3, 'Театр, кино, книги и то, что обсуждают сейчас.')
+  const culture = await rubric(
+    'Культура',
+    S.rubrics.culture,
+    3,
+    'Театр, кино, книги и то, что обсуждают сейчас.',
+  )
 
   const anna = await payload.create({
     collection: 'people',
@@ -98,11 +129,19 @@ export async function seed(payload: Payload): Promise<void> {
   })
   const maria = await payload.create({
     collection: 'people',
-    data: { name: 'Мария Лебедева', slug: 'mariya-lebedeva', description: 'Актриса театра и кино. Вымышленная героиня демо-данных.' },
+    data: {
+      name: 'Мария Лебедева',
+      slug: 'mariya-lebedeva',
+      description: 'Актриса театра и кино. Вымышленная героиня демо-данных.',
+    },
   })
   const ilya = await payload.create({
     collection: 'people',
-    data: { name: 'Илья Громов', slug: 'ilya-gromov', description: 'Шеф-повар. Вымышленный герой демо-данных.' },
+    data: {
+      name: 'Илья Громов',
+      slug: 'ilya-gromov',
+      description: 'Шеф-повар. Вымышленный герой демо-данных.',
+    },
   })
 
   const brand = await payload.create({
@@ -154,20 +193,34 @@ export async function seed(payload: Payload): Promise<void> {
         {
           blockType: 'text',
           body: doc(
-            p('Мы встречаемся в восемь утра: в это время Анна уже успела позаниматься и ответить на письма. Разговор - о деньгах, усталости и о том, почему она отказалась от инвесторов.'),
+            p(
+              'Мы встречаемся в восемь утра: в это время Анна уже успела позаниматься и ответить на письма. Разговор - о деньгах, усталости и о том, почему она отказалась от инвесторов.',
+            ),
           ),
         },
         {
           blockType: 'qa',
           question: 'С чего всё началось?',
-          answer: doc(p('С одной комнаты и восьми учениц. Я сама мыла пол после занятий и вела бухгалтерию по вечерам.')),
+          answer: doc(
+            p(
+              'С одной комнаты и восьми учениц. Я сама мыла пол после занятий и вела бухгалтерию по вечерам.',
+            ),
+          ),
         },
         {
           blockType: 'qa',
           question: 'Что было самым трудным в первые годы?',
-          answer: doc(p('Поверить, что я имею право брать деньги за то, что люблю. Это звучит смешно, но многие женщины через это проходят.')),
+          answer: doc(
+            p(
+              'Поверить, что я имею право брать деньги за то, что люблю. Это звучит смешно, но многие женщины через это проходят.',
+            ),
+          ),
         },
-        { blockType: 'quote', text: 'Успех - это когда есть время на себя', author: 'Анна Северова' },
+        {
+          blockType: 'quote',
+          text: 'Успех - это когда есть время на себя',
+          author: 'Анна Северова',
+        },
         {
           blockType: 'gallery',
           images: [
@@ -178,10 +231,17 @@ export async function seed(payload: Payload): Promise<void> {
         {
           blockType: 'qa',
           question: 'Чему вы научились за десять лет?',
-          answer: doc(p('Говорить «нет». Это главный навык руководителя - и, кажется, вообще взрослого человека.')),
+          answer: doc(
+            p(
+              'Говорить «нет». Это главный навык руководителя - и, кажется, вообще взрослого человека.',
+            ),
+          ),
         },
         { blockType: 'divider' },
-        { blockType: 'text', body: doc(p('Полная версия интервью - в декабрьском номере PRIME DIVA.')) },
+        {
+          blockType: 'text',
+          body: doc(p('Полная версия интервью - в декабрьском номере PRIME DIVA.')),
+        },
       ],
       credits: [
         { role: 'Текст', name: 'Редакция PRIME DIVA' },
@@ -209,14 +269,22 @@ export async function seed(payload: Payload): Promise<void> {
         {
           blockType: 'qa',
           question: 'Вы помните свой первый выход на сцену?',
-          answer: doc(p('Помню только, что забыла дышать. Вышла, сказала реплику и поняла, что больше ничего не боюсь.')),
+          answer: doc(
+            p(
+              'Помню только, что забыла дышать. Вышла, сказала реплику и поняла, что больше ничего не боюсь.',
+            ),
+          ),
         },
         {
           blockType: 'qa',
           question: 'На что вы потратили первый большой гонорар?',
           answer: doc(p('На квартиру для мамы. Это было самое взрослое решение в моей жизни.')),
         },
-        { blockType: 'quote', text: 'Тишина - это тоже роль, её надо уметь играть', author: 'Мария Лебедева' },
+        {
+          blockType: 'quote',
+          text: 'Тишина - это тоже роль, её надо уметь играть',
+          author: 'Мария Лебедева',
+        },
       ],
       credits: [
         { role: 'Интервью', name: 'Редакция PRIME DIVA' },
@@ -243,9 +311,13 @@ export async function seed(payload: Payload): Promise<void> {
         {
           blockType: 'text',
           body: doc(
-            p('Тихая роскошь - это не про цену, а про качество и посадку. Мы собрали вещи, которые стоит купить один раз.'),
+            p(
+              'Тихая роскошь - это не про цену, а про качество и посадку. Мы собрали вещи, которые стоит купить один раз.',
+            ),
             h2('Пальто прямого кроя'),
-            p('Шерсть, спокойный цвет, плечо по фигуре. Такое пальто переживёт несколько сезонов и любые тренды.'),
+            p(
+              'Шерсть, спокойный цвет, плечо по фигуре. Такое пальто переживёт несколько сезонов и любые тренды.',
+            ),
             h2('Белая рубашка'),
             p('Плотный хлопок и безупречный воротник - основа десятков образов.'),
           ),
@@ -274,7 +346,9 @@ export async function seed(payload: Payload): Promise<void> {
         {
           blockType: 'text',
           body: doc(
-            p('Капсульный гардероб экономит время по утрам и место в шкафу. Мы попросили стилистов собрать зимнюю капсулу из пяти вещей.'),
+            p(
+              'Капсульный гардероб экономит время по утрам и место в шкафу. Мы попросили стилистов собрать зимнюю капсулу из пяти вещей.',
+            ),
             pWithLink('Коллекция представлена на ', 'сайте бренда', 'https://example.com/', '.'),
           ),
         },
@@ -303,7 +377,9 @@ export async function seed(payload: Payload): Promise<void> {
         {
           blockType: 'text',
           body: doc(
-            p('Злободневные материалы выходят вне номеров - этот материал не привязан к номеру журнала.'),
+            p(
+              'Злободневные материалы выходят вне номеров - этот материал не привязан к номеру журнала.',
+            ),
             p('Здесь будет короткий обзор главных тем недели.'),
           ),
         },
@@ -327,7 +403,9 @@ export async function seed(payload: Payload): Promise<void> {
         {
           blockType: 'qa',
           question: 'Почему именно Париж?',
-          answer: doc(p('Потому что все говорили, что это невозможно. Мне было интересно проверить.')),
+          answer: doc(
+            p('Потому что все говорили, что это невозможно. Мне было интересно проверить.'),
+          ),
         },
       ],
       credits: [{ role: 'Интервью', name: 'Редакция PRIME DIVA' }],
@@ -346,7 +424,9 @@ export async function seed(payload: Payload): Promise<void> {
           blockType: 'text',
           body: doc(
             p('PRIME DIVA - журнал о людях, успехе и красивой жизни.'),
-            p('Сейчас на сайте демо-данные: они нужны, чтобы проверить структуру. Тексты, люди и бренды вымышлены.'),
+            p(
+              'Сейчас на сайте демо-данные: они нужны, чтобы проверить структуру. Тексты, люди и бренды вымышлены.',
+            ),
           ),
         },
       ],
@@ -381,7 +461,10 @@ export async function seed(payload: Payload): Promise<void> {
   const email = process.env.SEED_ADMIN_EMAIL
   const password = process.env.SEED_ADMIN_PASSWORD
   if (email && password) {
-    await payload.create({ collection: 'users', data: { email, password, name: 'Администратор', role: 'admin' } })
+    await payload.create({
+      collection: 'users',
+      data: { email, password, name: 'Администратор', role: 'admin' },
+    })
     payload.logger.info(`Сид: создан администратор ${email}`)
   }
 
