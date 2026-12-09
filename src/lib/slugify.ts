@@ -69,6 +69,7 @@ export const RESERVED_SLUGS = [
   'sitemap',
   'robots',
   'favicon',
+  'healthz',
 ] as const
 
 export function isReservedSlug(slug: string): boolean {

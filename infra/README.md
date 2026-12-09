@@ -21,8 +21,69 @@
 | Журнал systemd | Не больше 200 МБ (диск маленький) | `/etc/systemd/journald.conf.d/90-primediva.conf` |
 | Docker | Docker Engine и `docker compose` из официального репозитория Docker. Логи контейнеров: не больше 3 файлов по 10 МБ на контейнер. `live-restore`: контейнеры продолжают работать, пока обновляется сам Docker | `/etc/docker/daemon.json` |
 
-Чего здесь пока нет (появится на шаге 5): docker compose проекта, Caddy с HTTPS,
-staging, деплой из GitHub Actions, бэкапы.
+Чего здесь пока нет: бэкапы базы и медиа, хранилище фото в S3 (следующие шаги).
+
+## Выкладка сайта
+
+Сайт работает в Docker на этом же сервере. Образ собирается в GitHub Actions
+(на сервере ничего не собирается - диск маленький) и хранится в GitHub
+Container Registry: `ghcr.io/precedenta/primediva:sha-<коммит>`.
+
+| Что | Где | Файлы в репозитории |
+|---|---|---|
+| Caddy: HTTPS (сертификаты Let's Encrypt сам получает и продлевает), `www` → основной адрес, пароль на staging, заглушка «Скоро открытие», пока production не запущен | `/srv/primediva/caddy` | `infra/caddy/` |
+| production: `primediva.ru` | `/srv/primediva/production` | `infra/compose/app.yml` |
+| staging: `staging.primediva.ru` - закрыт паролем и от поисковиков, демо-данные заливаются сами в пустую базу | `/srv/primediva/staging` | `infra/compose/app.yml` |
+
+В каждой папке окружения: `.env` (секреты, права 600, только на сервере),
+`compose.yml` и `release.env` (какой образ сейчас запущен) - их кладёт скрипт
+деплоя. Контейнеры: приложение и PostgreSQL 17; Caddy общий, связан
+с приложениями через docker-сеть `web`. Наружу открыты только 80 и 443 у Caddy.
+
+**Переменные в `.env`** (значения - только на сервере):
+
+- `caddy/.env`: `PROD_HOSTS`, `WWW_HOSTS`, `PROD_REDIRECT_TO`, `STAGING_HOSTS`,
+  `STAGING_USER`, `STAGING_PASSWORD_HASH` (пароль staging хранится только
+  как хеш; сменить: `docker run --rm caddy:2-alpine caddy hash-password`).
+- `production/.env`, `staging/.env`: `SERVER_URL`, `PAYLOAD_SECRET`,
+  `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `DATABASE_URI`,
+  `APP_MEM_LIMIT`, `DB_MEM_LIMIT`; только на staging - `SITE_NOINDEX=true`,
+  `SEED_ON_START=true`.
+
+**Лимиты памяти**: приложение production 640 МБ, staging - по `APP_MEM_LIMIT`;
+PostgreSQL 256 МБ (staging 192 МБ); Caddy 128 МБ.
+
+### Как идёт деплой
+
+1. Push в `main` - production, push в ветку `staging` - staging
+   (`.github/workflows/deploy.yml`).
+2. GitHub Actions собирает образ и по SSH (ключ `github-actions-deploy`
+   у пользователя `deploy`) запускает `infra/deploy/remote-deploy.sh`.
+3. Скрипт обновляет Caddy, скачивает образ, перезапускает контейнеры,
+   ждёт ответа `/healthz` (миграции базы применяются при запуске приложения)
+   и удаляет неиспользуемые образы.
+
+Для этого в настройках репозитория (Settings → Secrets and variables →
+Actions) нужны секреты `DEPLOY_SSH_KEY` (закрытый ключ), `DEPLOY_HOST`
+(`195.209.188.219`) и `DEPLOY_KNOWN_HOSTS` (`ssh-keyscan 195.209.188.219`).
+**Пока секретов нет**, CI собирает образ и сохраняет его как артефакт `image`
+у запуска, а выкладка делается вручную:
+
+```bash
+gh run download <номер запуска deploy> -n image -D /tmp/primediva-image
+tar -czf - -C infra compose caddy deploy | ssh primediva \
+  'rm -rf /srv/primediva/_deploy && mkdir -p /srv/primediva/_deploy && tar -xzf - -C /srv/primediva/_deploy'
+ssh primediva 'gunzip -c | docker load' < /tmp/primediva-image/image.tar.gz
+ssh primediva 'bash /srv/primediva/_deploy/deploy/remote-deploy.sh staging ghcr.io/precedenta/primediva:sha-<коммит> </dev/null'
+```
+
+### Полезные команды
+
+```bash
+ssh primediva 'docker ps'                                  # что запущено
+ssh primediva 'docker logs --tail 100 primediva-staging-app-1'
+ssh primediva 'docker stats --no-stream'                   # память
+```
 
 ## Как поднять сервер с нуля
 
@@ -112,11 +173,13 @@ ssh primediva "sudo DEPLOY_SSH_KEYS='ssh-ed25519 AAAA... github-actions' bash -s
   или из консоли reg.ru: `fail2ban-client set sshd unbanip ВАШ_IP`.
 - `sudo` в Ubuntu 26.04 - это sudo-rs (новая реализация). Правило в
   `/etc/sudoers.d/90-deploy` он читает как обычно.
-- **Память.** 4 ГБ RAM на production и staging вместе: каждому контейнеру
-  в docker compose задаётся лимит памяти (шаг 5).
+- **Память.** 4 ГБ RAM на production и staging вместе: у каждого контейнера
+  лимит памяти (см. «Выкладка сайта»).
 
 ## Журнал изменений сервера
 
 | Дата | Что сделано | Кто |
 |---|---|---|
 | 09.12.2026 | Первичная настройка: `bootstrap.sh` под root, повторный запуск через `sudo` под `deploy` (проверка повторного запуска), вход под `deploy` проверен, затем `--lock-ssh`. Выключены файлы образа `50-cloud-init.conf` и `99-qemu.conf`. Перезагрузка для нового ядра 7.0.0-48, после неё всё поднялось само | Claude Code (шаг 2 по поручению владельца) |
+| 09.12.2026 | Подготовка к выкладке: ключ `github-actions-deploy` добавлен пользователю `deploy`; созданы папки `/srv/primediva/{caddy,production,staging}` и файлы `.env` со сгенерированными секретами (права 600); создана docker-сеть `web` | Claude Code (шаг 5 по поручению владельца) |
+| 09.12.2026 | Первая выкладка staging вручную (секретов для автодеплоя ещё нет): образ из артефакта CI загружен через `docker load`, запущен `remote-deploy.sh staging`. Поднялись Caddy (HTTPS для `primediva.ru`, `www`, `staging`), приложение и PostgreSQL staging, демо-данные залиты. Production пока не запущен - на `primediva.ru` заглушка | Claude Code (по поручению владельца) |

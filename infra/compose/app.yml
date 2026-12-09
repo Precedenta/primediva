@@ -1,0 +1,55 @@
+# Сайт PRIME DIVA на сервере: приложение + своя база. Один файл для
+# production и staging; различия - в /srv/primediva/<окружение>/.env
+# (секреты) и release.env (какой образ запущен). Запуск - infra/deploy/remote-deploy.sh.
+
+services:
+  app:
+    image: ${IMAGE:?не задан образ (release.env)}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      MEDIA_DIR: /app/media
+    volumes:
+      # Фото, пока не подключён S3 (шаг 3).
+      - media:/app/media
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: ${APP_MEM_LIMIT:-640m}
+    networks:
+      default:
+      web:
+        # Имя, по которому Caddy находит приложение: production-app, staging-app.
+        aliases: ['${ENV_NAME:?не задано окружение}-app']
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: '3' }
+
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - db:/var/lib/postgresql/data
+    mem_limit: ${DB_MEM_LIMIT:-256m}
+    # Наружу порт базы не публикуется: Docker обходит ufw (infra/README.md).
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: '3' }
+
+networks:
+  web:
+    external: true
+
+volumes:
+  media:
+  db:

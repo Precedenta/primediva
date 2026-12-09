@@ -1,0 +1,18 @@
+# В образ не попадают: зависимости и сборка с машины разработчика,
+# git, тесты, секреты, медиа, инфраструктура.
+node_modules
+.next
+.git
+.github
+.env
+.env.*
+!.env.example
+media
+screenshots
+playwright-report
+test-results
+coverage
+infra
+tests
+*.md
+!README.md

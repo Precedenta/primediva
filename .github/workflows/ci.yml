@@ -78,7 +78,7 @@ jobs:
     env:
       DATABASE_URI: postgres://primediva:primediva@localhost:5432/primediva
       PAYLOAD_SECRET: ci-only-not-a-secret
-      NEXT_PUBLIC_SERVER_URL: http://localhost:3000
+      SERVER_URL: http://localhost:3000
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6

@@ -5,7 +5,7 @@ import { SiteFooter, SiteHeader } from '@/components/SiteChrome'
 
 import './globals.css'
 
-const serverURL = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000'
+const serverURL = process.env.SERVER_URL || 'http://localhost:3000'
 
 export const metadata: Metadata = {
   metadataBase: new URL(serverURL),

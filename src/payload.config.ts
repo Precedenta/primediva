@@ -16,11 +16,23 @@ import { People } from './collections/People'
 import { Rubrics } from './collections/Rubrics'
 import { Users } from './collections/Users'
 import { Footer, Navigation, SiteSettings } from './globals'
+import { migrations } from './migrations'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
-const serverURL = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000'
+// Адрес сайта читается при запуске (не при сборке): один образ
+// работает и на staging, и на production.
+const serverURL = process.env.SERVER_URL || 'http://localhost:3000'
+// Дополнительные адреса, с которых открывают админку (например, временный
+// адрес staging до делегирования домена), через запятую.
+const allowedOrigins = [
+  serverURL,
+  ...(process.env.ALLOWED_ORIGINS ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean),
+]
 const SITE_NAME = 'PRIME DIVA'
 
 export default buildConfig({
@@ -44,6 +56,8 @@ export default buildConfig({
     // при разработке: никаких автоматических правок базы.
     push: false,
     migrationDir: path.resolve(dirname, 'migrations'),
+    // В production новые миграции применяются сами при запуске приложения.
+    prodMigrations: migrations,
   }),
   sharp,
   upload: {
@@ -53,8 +67,8 @@ export default buildConfig({
   graphQL: { disable: true },
   // Не отправлять анонимную статистику разработчикам Payload.
   telemetry: false,
-  cors: [serverURL],
-  csrf: [serverURL],
+  cors: allowedOrigins,
+  csrf: allowedOrigins,
   jobs: {
     // Отложенная публикация: задачи проверяются раз в минуту.
     autoRun: [{ cron: '* * * * *', queue: 'default', limit: 10 }],

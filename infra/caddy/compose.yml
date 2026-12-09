@@ -1,0 +1,31 @@
+# Caddy - единственная точка входа с интернета: HTTPS-сертификаты
+# автоматически, production и staging (с паролем). Настройки адресов и
+# пароля staging - в /srv/primediva/caddy/.env (на сервере, не в git).
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      # папка, а не файл: так обновлённый Caddyfile виден без пересоздания контейнера
+      - ./conf:/etc/caddy:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    mem_limit: 128m
+    networks: [web]
+    logging:
+      driver: json-file
+      options: { max-size: 10m, max-file: '3' }
+
+networks:
+  web:
+    external: true
+
+volumes:
+  caddy_data:
+  caddy_config:
