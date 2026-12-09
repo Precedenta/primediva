@@ -32,6 +32,8 @@ async function loadLazyImages(page: Page) {
     window.scrollTo(0, 0)
   })
   await page.waitForLoadState('networkidle')
+  // блоки «проявляются» при прокрутке - ждём, пока анимации закончатся
+  await page.waitForTimeout(1800)
 }
 
 for (const item of PAGES) {

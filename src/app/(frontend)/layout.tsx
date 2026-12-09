@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from 'next'
 import type { ReactNode } from 'react'
 
+import { MotionLayer } from '@/components/fx/MotionLayer'
 import { SiteFooter, SiteHeader } from '@/components/SiteChrome'
 
+import { fontVariables } from './fonts'
 import './globals.css'
 
 const serverURL = process.env.SERVER_URL || 'http://localhost:3000'
@@ -18,21 +20,31 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  themeColor: '#f5f1ea',
 }
+
+// Класс js ставится до отрисовки: блоки, которые «проявляются» при
+// прокрутке, прячутся только если скрипты работают.
+const JS_FLAG = "document.documentElement.classList.add('js')"
 
 export default function FrontendLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="ru">
+    <html lang="ru" className={fontVariables} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: JS_FLAG }} />
+      </head>
       <body>
+        <div id="top" />
         <a
           href="#main"
-          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:bg-white focus:p-2"
+          className="eyebrow sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[80] focus:bg-paper focus:p-3"
         >
           К содержанию
         </a>
         <SiteHeader />
         <main id="main">{children}</main>
         <SiteFooter />
+        <MotionLayer />
       </body>
     </html>
   )

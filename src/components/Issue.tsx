@@ -1,66 +1,90 @@
 import Link from 'next/link'
+import type { CSSProperties } from 'react'
 
-import type { Issue, Person } from '@/payload-types'
-import { asDoc, asMedia } from '@/lib/data'
+import type { Issue, Media } from '@/payload-types'
+import { cx, delay } from '@/lib/cx'
+import { asMedia } from '@/lib/data'
+import { formatMonth } from '@/lib/format'
 
 import { MediaImage } from './MediaImage'
 
-export function formatIssueDate(date: string | null | undefined): string {
-  if (!date) return ''
-  return new Intl.DateTimeFormat('ru-RU', { month: 'long', year: 'numeric', timeZone: 'Europe/Moscow' }).format(
-    new Date(date),
+export const formatIssueDate = formatMonth
+
+// Четыре «оттиска» обложки: тёмный и светлый тон каждого.
+const POP_TONES = [
+  { hi: '#e8d3b0', lo: '#3a2418' },
+  { hi: '#d9a7a0', lo: '#4a0f1a' },
+  { hi: '#c9d2c2', lo: '#1e2a26' },
+  { hi: '#efe6d6', lo: '#2b2530' },
+]
+
+// Обложка номера. При наведении мыши превращается в поп-арт:
+// четыре отпечатка в разных тонах, как шелкография.
+export function PopCover({
+  media,
+  priority,
+  sizes,
+  className,
+}: {
+  media: Media | null
+  priority?: boolean
+  sizes: string
+  className?: string
+}) {
+  return (
+    <div
+      className={cx(
+        'pop frame relative aspect-[4/5] shadow-[0_40px_80px_-40px_rgb(23_19_15/0.55)]',
+        className,
+      )}
+      data-tilt=""
+    >
+      <MediaImage media={media} size="portrait" fill priority={priority} sizes={sizes} />
+      <div className="pop-grid" aria-hidden="true">
+        {POP_TONES.map((tone, i) => (
+          <div
+            key={i}
+            className="pop-cell"
+            style={{ '--i': i, '--hi': tone.hi, '--lo': tone.lo } as CSSProperties}
+          >
+            {media ? (
+              <MediaImage media={{ ...media, alt: '' }} size="portrait" fill sizes={sizes} />
+            ) : null}
+          </div>
+        ))}
+      </div>
+      <span className="tilt-shine" />
+    </div>
   )
 }
 
-// Большая обложка номера с выносами.
-export function IssueCover({ issue, priority, linked = true }: { issue: Issue; priority?: boolean; linked?: boolean }) {
-  const person = asDoc<Person>(issue.cover?.person)
-  const cover = (
-    <div className="grid items-center gap-8 md:grid-cols-2">
-      <div className="relative aspect-[4/5] w-full overflow-hidden bg-neutral-200">
+export function IssueCard({ issue, revealDelay = 0 }: { issue: Issue; revealDelay?: number }) {
+  return (
+    <Link
+      href={`/issues/${issue.slug}`}
+      className="group block"
+      data-cursor="Открыть"
+      data-reveal=""
+      style={delay(revealDelay)}
+    >
+      <div
+        className="frame frame-zoom aspect-[4/5] shadow-[0_30px_60px_-36px_rgb(23_19_15/0.5)]"
+        data-tilt=""
+      >
         <MediaImage
           media={asMedia(issue.cover?.image)}
           size="portrait"
           fill
-          priority={priority}
-          sizes="(min-width: 768px) 50vw, 100vw"
+          sizes="(min-width: 1024px) 25vw, 50vw"
         />
+        <span className="tilt-shine" />
       </div>
-      <div>
-        <p className="text-sm uppercase tracking-widest text-neutral-500">
-          Номер {issue.number} · {formatIssueDate(issue.releaseDate)}
-        </p>
-        <h2 className="mt-3 font-serif text-5xl leading-none md:text-7xl">{issue.title}</h2>
-        {person ? <p className="mt-4 text-lg">На обложке: {person.name}</p> : null}
-        {issue.cover?.lines?.length ? (
-          <ul className="mt-8 space-y-4 border-t border-neutral-900 pt-6">
-            {issue.cover.lines.map((line) => (
-              <li key={line.id ?? line.text} className="font-serif text-2xl leading-snug">
-                {line.text}
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </div>
-    </div>
-  )
-  return linked ? (
-    <Link href={`/issues/${issue.slug}`} className="block">
-      {cover}
-    </Link>
-  ) : (
-    cover
-  )
-}
-
-export function IssueCard({ issue }: { issue: Issue }) {
-  return (
-    <Link href={`/issues/${issue.slug}`} className="group block">
-      <div className="relative aspect-[4/5] overflow-hidden bg-neutral-200">
-        <MediaImage media={asMedia(issue.cover?.image)} size="portrait" fill sizes="(min-width: 1024px) 25vw, 50vw" />
-      </div>
-      <p className="mt-3 font-serif text-xl group-hover:underline">{issue.title}</p>
-      <p className="text-sm text-neutral-500">Номер {issue.number}</p>
+      <p className="eyebrow mt-5 text-muted">
+        №&nbsp;{issue.number} · {formatMonth(issue.releaseDate)}
+      </p>
+      <p className="display mt-2 text-[1.8rem]">
+        <span className="group-link-line">{issue.title}</span>
+      </p>
     </Link>
   )
 }
