@@ -22,8 +22,22 @@ export const TTL = {
   unusedClient: 24 * 60 * 60,
 } as const
 
-// Куда можно возвращать после входа: только https, а для программ
-// на компьютере (например, Claude Code) - http на localhost.
+// Куда можно возвращать после входа. Только чаты, которыми пользуется
+// редакция (Claude, ChatGPT), и программы на своём компьютере (http на
+// localhost, например Claude Code). Так чужой сайт не сможет выдать себя
+// за «Claude» и получить доступ. Дополнительные адреса (через запятую) -
+// в переменной CONNECTOR_REDIRECT_HOSTS.
+export const DEFAULT_REDIRECT_HOSTS = ['claude.ai', 'claude.com', 'chatgpt.com', 'chat.openai.com']
+const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]']
+
+function allowedRedirectHosts(): string[] {
+  const extra = (process.env.CONNECTOR_REDIRECT_HOSTS ?? '')
+    .split(',')
+    .map((host) => host.trim().toLowerCase())
+    .filter(Boolean)
+  return [...DEFAULT_REDIRECT_HOSTS, ...extra]
+}
+
 export function isAllowedRedirectUri(value: string): boolean {
   let url: URL
   try {
@@ -31,7 +45,8 @@ export function isAllowedRedirectUri(value: string): boolean {
   } catch {
     return false
   }
-  if (url.hash) return false
-  if (url.protocol === 'https:') return true
-  return url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+  if (url.hash || url.username || url.password) return false
+  if (LOCAL_HOSTS.includes(url.hostname))
+    return url.protocol === 'http:' || url.protocol === 'https:'
+  return url.protocol === 'https:' && allowedRedirectHosts().includes(url.hostname)
 }

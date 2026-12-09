@@ -195,7 +195,7 @@ describe('описание коннектора для чатов', () => {
 
 describe('вход по OAuth', () => {
   it('регистрация: только безопасные адреса возврата', async () => {
-    expect((await register({ redirect_uris: ['http://evil.example/cb'] })).status).toBe(400)
+    expect((await register({ redirect_uris: ['https://evil.example/cb'] })).status).toBe(400)
     expect((await register({ redirect_uris: [] })).status).toBe(400)
     const ok = await register({ client_name: 'ChatGPT', redirect_uris: [REDIRECT] })
     expect(ok.status).toBe(201)

@@ -45,7 +45,11 @@ describe('адреса возврата чатов', () => {
     expect(isAllowedRedirectUri('http://127.0.0.1:33418/callback')).toBe(true)
   })
 
-  it('http на чужом адресе, схемы и мусор - нет', () => {
+  it('чужие сайты, http, схемы и мусор - нет', () => {
+    expect(isAllowedRedirectUri('https://evil.example/callback')).toBe(false)
+    expect(isAllowedRedirectUri('https://claude.ai.evil.example/cb')).toBe(false)
+    expect(isAllowedRedirectUri('https://user@claude.ai/cb')).toBe(false)
+    expect(isAllowedRedirectUri('http://claude.ai/cb')).toBe(false)
     expect(isAllowedRedirectUri('http://evil.example/callback')).toBe(false)
     expect(isAllowedRedirectUri('javascript:alert(1)')).toBe(false)
     expect(isAllowedRedirectUri('https://claude.ai/cb#frag')).toBe(false)
@@ -61,6 +65,17 @@ describe('адреса возврата чатов', () => {
     expect(url.searchParams.get('state')).toBe('s t')
     expect(url.searchParams.has('skip')).toBe(false)
   })
+})
+
+it('дополнительные адреса возврата - из настроек', () => {
+  process.env.CONNECTOR_REDIRECT_HOSTS = 'example.org, other.test'
+  try {
+    expect(isAllowedRedirectUri('https://example.org/cb')).toBe(true)
+    expect(isAllowedRedirectUri('https://other.test/cb')).toBe(true)
+  } finally {
+    delete process.env.CONNECTOR_REDIRECT_HOSTS
+  }
+  expect(isAllowedRedirectUri('https://example.org/cb')).toBe(false)
 })
 
 describe('программа называет себя', () => {

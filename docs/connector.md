@@ -108,6 +108,9 @@
 - Протокол MCP, Streamable HTTP без сессий: `POST /mcp`. Вход: OAuth 2.1 с PKCE (S256) и
   динамической регистрацией чатов (RFC 7591); описание - `/.well-known/oauth-protected-resource/mcp`
   и `/.well-known/oauth-authorization-server`.
+- Подключаться могут только Claude (claude.ai, claude.com), ChatGPT (chatgpt.com) и программы на своём
+  компьютере (адрес возврата на localhost, например Claude Code): чужой сайт не может выдать себя за чат.
+  Добавить адрес - переменная `CONNECTOR_REDIRECT_HOSTS` в `.env` на сервере.
 - Ключи доступа живут час, ключи обновления - 60 дней и меняются при каждом обновлении.
   В базе хранятся только хеши (коллекции `connector-sessions`, `connector-clients`).
 - Инструменты вызывают Payload от имени сотрудника (`overrideAccess: false`): права те же, что в админке.
