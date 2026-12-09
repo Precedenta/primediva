@@ -7,7 +7,7 @@ export default function NotFound() {
     <div className="relative mx-auto flex min-h-[72svh] max-w-[1600px] flex-col items-center justify-center overflow-hidden px-5 py-24 text-center">
       <p
         aria-hidden="true"
-        className="display pointer-events-none select-none text-[44vw] leading-[0.8] text-transparent [-webkit-text-stroke:1px_var(--color-line)] lg:text-[26rem]"
+        className="display pointer-events-none select-none text-[44vw] leading-[0.8] text-transparent [-webkit-text-stroke:1px_rgb(122_112_103/0.35)] lg:text-[26rem]"
         data-depth="-24"
       >
         404
