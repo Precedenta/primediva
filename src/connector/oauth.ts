@@ -65,7 +65,7 @@ export async function registerClient(
   ) {
     return fail(
       'invalid_redirect_uri',
-      'Нужен список адресов возврата: https (или http на localhost), не больше 10.',
+      'Нужен список адресов возврата (не больше 10): Claude, ChatGPT или localhost.',
     )
   }
 
