@@ -91,7 +91,11 @@ test('подключение чата: вход, согласие, ключи, �
     const response = await route.fetch({ maxRedirects: 0 })
     expect(response.status()).toBe(303)
     location = response.headers()['location'] ?? ''
-    await route.fulfill({ status: 200, contentType: 'text/html', body: '<p>возврат в чат</p>' })
+    await route.fulfill({
+      status: 200,
+      contentType: 'text/html; charset=utf-8',
+      body: '<p>возврат в чат</p>',
+    })
   })
   await page.getByRole('button', { name: 'Разрешить' }).click()
   await expect(page.getByText('возврат в чат')).toBeVisible()
