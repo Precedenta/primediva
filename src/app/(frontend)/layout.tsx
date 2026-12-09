@@ -2,7 +2,9 @@ import type { Metadata, Viewport } from 'next'
 import type { ReactNode } from 'react'
 
 import { MotionLayer } from '@/components/fx/MotionLayer'
+import { PreviewBar } from '@/components/PreviewBar'
 import { SiteFooter, SiteHeader } from '@/components/SiteChrome'
+import { isPreview } from '@/lib/data'
 
 import { fontVariables } from './fonts'
 import './globals.css'
@@ -27,7 +29,8 @@ export const viewport: Viewport = {
 // прокрутке, прячутся только если скрипты работают.
 const JS_FLAG = "document.documentElement.classList.add('js')"
 
-export default function FrontendLayout({ children }: { children: ReactNode }) {
+export default async function FrontendLayout({ children }: { children: ReactNode }) {
+  const preview = await isPreview()
   return (
     <html lang="ru" className={fontVariables} suppressHydrationWarning>
       <head>
@@ -45,6 +48,7 @@ export default function FrontendLayout({ children }: { children: ReactNode }) {
         <main id="main">{children}</main>
         <SiteFooter />
         <MotionLayer />
+        {preview ? <PreviewBar /> : null}
       </body>
     </html>
   )

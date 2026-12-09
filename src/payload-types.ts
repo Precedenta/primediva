@@ -75,6 +75,8 @@ export interface Config {
     pages: Page;
     media: Media;
     users: User;
+    'connector-sessions': ConnectorSession;
+    'connector-clients': ConnectorClient;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
     'payload-locked-documents': PayloadLockedDocument;
@@ -95,6 +97,8 @@ export interface Config {
     pages: PagesSelect<false> | PagesSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
+    'connector-sessions': ConnectorSessionsSelect<false> | ConnectorSessionsSelect<true>;
+    'connector-clients': ConnectorClientsSelect<false> | ConnectorClientsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -312,6 +316,7 @@ export interface Article {
   publishedAt?: string | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
   _status?: ('draft' | 'published') | null;
 }
 /**
@@ -406,6 +411,7 @@ export interface Rubric {
   order?: number | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -446,6 +452,7 @@ export interface Issue {
   };
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
   _status?: ('draft' | 'published') | null;
 }
 /**
@@ -470,6 +477,7 @@ export interface Person {
     | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -483,6 +491,7 @@ export interface Brand {
   description?: string | null;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -578,6 +587,7 @@ export interface Page {
   slug: string;
   updatedAt: string;
   createdAt: string;
+  deletedAt?: string | null;
   _status?: ('draft' | 'published') | null;
 }
 /**
@@ -610,6 +620,53 @@ export interface User {
     | null;
   password?: string | null;
   collection: 'users';
+}
+/**
+ * Чаты (Claude, ChatGPT), которым сотрудники разрешили работать с сайтом. Чтобы отключить чат - удалите строку.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "connector-sessions".
+ */
+export interface ConnectorSession {
+  id: number;
+  user?: (number | null) | User;
+  clientName?: string | null;
+  client?: (number | null) | ConnectorClient;
+  lastUsedAt?: string | null;
+  codeHash?: string | null;
+  codeExpiresAt?: string | null;
+  codeChallenge?: string | null;
+  redirectUri?: string | null;
+  resource?: string | null;
+  scope?: string | null;
+  accessHash?: string | null;
+  accessExpiresAt?: string | null;
+  refreshHash?: string | null;
+  refreshExpiresAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "connector-clients".
+ */
+export interface ConnectorClient {
+  id: number;
+  clientId: string;
+  name?: string | null;
+  redirectUris:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  secretHash?: string | null;
+  lastUsedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -758,6 +815,14 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'users';
         value: number | User;
+      } | null)
+    | ({
+        relationTo: 'connector-sessions';
+        value: number | ConnectorSession;
+      } | null)
+    | ({
+        relationTo: 'connector-clients';
+        value: number | ConnectorClient;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -906,6 +971,7 @@ export interface ArticlesSelect<T extends boolean = true> {
   publishedAt?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
   _status?: T;
 }
 /**
@@ -932,6 +998,7 @@ export interface IssuesSelect<T extends boolean = true> {
   articles?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
   _status?: T;
 }
 /**
@@ -945,6 +1012,7 @@ export interface RubricsSelect<T extends boolean = true> {
   order?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -964,6 +1032,7 @@ export interface PeopleSelect<T extends boolean = true> {
       };
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -976,6 +1045,7 @@ export interface BrandsSelect<T extends boolean = true> {
   description?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1048,6 +1118,7 @@ export interface PagesSelect<T extends boolean = true> {
   slug?: T;
   updatedAt?: T;
   createdAt?: T;
+  deletedAt?: T;
   _status?: T;
 }
 /**
@@ -1158,6 +1229,41 @@ export interface UsersSelect<T extends boolean = true> {
         createdAt?: T;
         expiresAt?: T;
       };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "connector-sessions_select".
+ */
+export interface ConnectorSessionsSelect<T extends boolean = true> {
+  user?: T;
+  clientName?: T;
+  client?: T;
+  lastUsedAt?: T;
+  codeHash?: T;
+  codeExpiresAt?: T;
+  codeChallenge?: T;
+  redirectUri?: T;
+  resource?: T;
+  scope?: T;
+  accessHash?: T;
+  accessExpiresAt?: T;
+  refreshHash?: T;
+  refreshExpiresAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "connector-clients_select".
+ */
+export interface ConnectorClientsSelect<T extends boolean = true> {
+  clientId?: T;
+  name?: T;
+  redirectUris?: T;
+  secretHash?: T;
+  lastUsedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

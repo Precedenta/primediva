@@ -13,6 +13,8 @@ export const People: CollectionConfig = {
     useAsTitle: 'name',
     defaultColumns: ['name', 'description', 'updatedAt'],
   },
+  // Удаление - сначала в корзину, вернуть можно в админке.
+  trash: true,
   access: {
     read: anyone,
     create: isLoggedIn,

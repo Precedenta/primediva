@@ -31,6 +31,8 @@ export const Articles: CollectionConfig = {
     defaultColumns: ['title', 'type', 'rubric', 'issue', 'publishedAt', '_status'],
     listSearchableFields: ['title', 'subtitle', 'slug'],
   },
+  // Удаление - сначала в корзину, вернуть можно в админке.
+  trash: true,
   access: {
     read: publishedOrLoggedIn,
     create: isLoggedIn,

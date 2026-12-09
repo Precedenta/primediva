@@ -20,6 +20,7 @@
     "seed": "cross-env NODE_OPTIONS=--no-deprecation payload run src/seed/run.ts"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@payloadcms/db-postgres": "3.95.0",
     "@payloadcms/next": "3.95.0",
     "@payloadcms/plugin-seo": "3.95.0",
@@ -33,7 +34,8 @@
     "payload": "3.95.0",
     "react": "19.2.9",
     "react-dom": "19.2.9",
-    "sharp": "0.35.4"
+    "sharp": "0.35.4",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",
