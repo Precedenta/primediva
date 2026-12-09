@@ -69,11 +69,15 @@ if [[ -f release.env ]] && compose ps --status running --services 2>/dev/null | 
   log "Копия базы перед обновлением"
   install -d -m 700 backups
   backup="backups/predeploy-$(date -u +%Y%m%d-%H%M%S).sql.gz"
+  # переменные раскрываются внутри контейнера базы, а не здесь
+  # shellcheck disable=SC2016
   compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner' | gzip >"$backup.tmp"
   mv "$backup.tmp" "$backup"
   chmod 600 "$backup"
   echo "    $backup ($(du -h "$backup" | cut -f1))"
-  ls -1t backups/predeploy-*.sql.gz | tail -n +6 | xargs -r rm -f
+  # имена с датой: по алфавиту = по времени; оставляем 5 новых
+  mapfile -t old_backups < <(printf '%s\n' backups/predeploy-*.sql.gz | sort -r | tail -n +6)
+  if ((${#old_backups[@]})); then rm -f -- "${old_backups[@]}"; fi
 fi
 
 install -m 644 "$DEPLOY_DIR/compose/app.yml" compose.yml
