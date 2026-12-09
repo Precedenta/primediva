@@ -23,7 +23,9 @@ const nextConfig: NextConfig = {
         headers: [
           { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
-          { key: 'Referrer-Policy', value: 'no-referrer' },
+          // same-origin: адрес страницы не уходит наружу, но форма согласия
+          // отправляется с заголовком Origin (с no-referrer браузер шлёт null)
+          { key: 'Referrer-Policy', value: 'same-origin' },
         ],
       },
     ]
