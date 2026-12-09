@@ -160,6 +160,8 @@ export async function chatToBlocks(
       case 'keep': {
         const kept = byId.get(block.id)
         if (!kept) throw new Error(`Блок №${index + 1}: блока с id «${block.id}» нет в документе.`)
+        // один блок можно оставить только один раз (повтор - ошибка)
+        byId.delete(block.id)
         blocks.push(kept)
         break
       }
