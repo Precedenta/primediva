@@ -82,13 +82,21 @@ test('подключение чата: вход, согласие, ключи, �
     fullPage: true,
   })
 
-  // «Разрешить» - возврат в чат с кодом (сам чат подменён заглушкой)
-  await page.route('https://claude.ai/**', (route) =>
-    route.fulfill({ status: 200, contentType: 'text/html', body: '<p>claude</p>' }),
-  )
+  // «Разрешить» - сайт отвечает переадресацией в чат с кодом. На настоящий
+  // claude.ai не ходим: ответ сайта перехватывается, а в браузер отдаётся
+  // заглушка (перехват переадресаций Playwright не ловит, поэтому так).
+  await page.route(/^https:\/\/(claude\.ai|claude\.com)\//, (route) => route.abort())
+  let location = ''
+  await page.route('**/oauth/decide', async (route) => {
+    const response = await route.fetch({ maxRedirects: 0 })
+    expect(response.status()).toBe(303)
+    location = response.headers()['location'] ?? ''
+    await route.fulfill({ status: 200, contentType: 'text/html', body: '<p>возврат в чат</p>' })
+  })
   await page.getByRole('button', { name: 'Разрешить' }).click()
-  await page.waitForURL(/^https:\/\/claude\.ai\//)
-  const back = new URL(page.url())
+  await expect(page.getByText('возврат в чат')).toBeVisible()
+  const back = new URL(location)
+  expect(`${back.origin}${back.pathname}`).toBe(REDIRECT)
   expect(back.searchParams.get('state')).toBe('e2e-state')
   const code = back.searchParams.get('code') as string
   expect(code).toMatch(/^pd_code_/)
