@@ -70,3 +70,12 @@ test('черновики и неизвестные адреса не показ�
   const response = await page.goto(`/${S.rubrics.style}/takogo-materiala-net`)
   expect(response?.status()).toBe(404)
 })
+
+test('robots.txt отдаётся', async ({ request }) => {
+  const response = await request.get('/robots.txt')
+  expect(response.status()).toBe(200)
+  const text = await response.text()
+  expect(text).toMatch(/User-Agent: \*/)
+  // В CI сайт открыт (SITE_NOINDEX не задан): весь сайт не закрыт.
+  expect(text).not.toMatch(/^Disallow: \/$/m)
+})
