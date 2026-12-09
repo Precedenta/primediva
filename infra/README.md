@@ -47,11 +47,34 @@ Container Registry: `ghcr.io/precedenta/primediva:sha-<коммит>`.
   как хеш; сменить: `docker run --rm caddy:2-alpine caddy hash-password`).
 - `production/.env`, `staging/.env`: `SERVER_URL`, `PAYLOAD_SECRET`,
   `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `DATABASE_URI`,
-  `APP_MEM_LIMIT`, `DB_MEM_LIMIT`; только на staging - `SITE_NOINDEX=true`,
-  `SEED_ON_START=true`.
+  `APP_MEM_LIMIT`, `DB_MEM_LIMIT`, `SITE_NOINDEX=true` (закрыт от поисковиков;
+  на production - до наполнения сайта, см. «Поисковики»); только на staging -
+  `SEED_ON_START=true` (демо-материалы в пустую базу).
 
-**Лимиты памяти**: приложение production 640 МБ, staging - по `APP_MEM_LIMIT`;
+**Лимиты памяти**: приложение production 768 МБ, staging 640 МБ;
 PostgreSQL 256 МБ (staging 192 МБ); Caddy 128 МБ.
+
+### Поисковики
+
+Пока сайт наполняется, production закрыт от поисковиков так же, как staging:
+при `SITE_NOINDEX=true` на каждой странице стоит
+`<meta name="robots" content="noindex, nofollow">`, а `/robots.txt`
+запрещает обход всего сайта (`Disallow: /`). Staging дополнительно закрыт
+паролем и заголовком `X-Robots-Tag` в Caddy.
+
+**Перед открытием**: удалить в админке демо-материалы (номер «Декабрь 2026»,
+шесть материалов, персоны, бренд, страницу «О журнале» с демо-текстом);
+подключить карту сайта и Яндекс Метрику.
+
+**Как открыть production роботам** (по решению владельца):
+
+```bash
+ssh primediva "sed -i '/SITE_NOINDEX/d' /srv/primediva/production/.env"
+ssh primediva 'cd /srv/primediva/production && docker compose -p primediva-production --env-file .env --env-file release.env -f compose.yml up -d --force-recreate app'
+curl -s https://primediva.ru/robots.txt   # не должно быть «Disallow: /»
+```
+
+Записать это в «Журнал изменений» ниже.
 
 ### Как идёт деплой
 
@@ -183,3 +206,5 @@ ssh primediva "sudo DEPLOY_SSH_KEYS='ssh-ed25519 AAAA... github-actions' bash -s
 | 09.12.2026 | Первичная настройка: `bootstrap.sh` под root, повторный запуск через `sudo` под `deploy` (проверка повторного запуска), вход под `deploy` проверен, затем `--lock-ssh`. Выключены файлы образа `50-cloud-init.conf` и `99-qemu.conf`. Перезагрузка для нового ядра 7.0.0-48, после неё всё поднялось само | Claude Code (шаг 2 по поручению владельца) |
 | 09.12.2026 | Подготовка к выкладке: ключ `github-actions-deploy` добавлен пользователю `deploy`; созданы папки `/srv/primediva/{caddy,production,staging}` и файлы `.env` со сгенерированными секретами (права 600); создана docker-сеть `web` | Claude Code (шаг 5 по поручению владельца) |
 | 09.12.2026 | Первая выкладка staging вручную (секретов для автодеплоя ещё нет): образ из артефакта CI загружен через `docker load`, запущен `remote-deploy.sh staging`. Поднялись Caddy (HTTPS для `primediva.ru`, `www`, `staging`), приложение и PostgreSQL staging, демо-данные залиты. Production пока не запущен - на `primediva.ru` заглушка | Claude Code (по поручению владельца) |
+| 09.12.2026 | Staging: по просьбе владельца создан первый администратор `admin@primediva.ru` (форма первого пользователя Payload, запрос через сайт - не команда на сервере) | Claude Code |
+| 09.12.2026 | Запуск production по решению владельца, в том же виде, что staging. В `production/.env` добавлены `SITE_NOINDEX=true` (закрыт от поисковиков до наполнения) и на один запуск `SEED_ON_START=true` (демо-материалы); копия прежнего файла - `production/.env.bak-202612090740`. Образ `sha-f86ff9d3918b` из main загружен вручную, запущен `remote-deploy.sh production`; миграции и демо-материалы применились. Сразу после этого `SEED_ON_START` убран из `.env`, чтобы демо не вернулось после удаления. Администратора production владелец создаёт сам на `/admin` | Claude Code |
