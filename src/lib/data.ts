@@ -1,6 +1,7 @@
-// Данные для страниц сайта. Всегда только опубликованное: черновики
-// посетителям не показываются.
+// Данные для страниц сайта. Посетителям - только опубликованное.
+// Черновики видны лишь сотрудникам в режиме предпросмотра (/preview).
 import configPromise from '@payload-config'
+import { draftMode, headers } from 'next/headers'
 import { getPayload, type Where } from 'payload'
 import { cache } from 'react'
 
@@ -10,6 +11,22 @@ export const getPayloadClient = () => getPayload({ config: configPromise })
 
 const published: Where = { _status: { equals: 'published' } }
 const and = (...conditions: Where[]): Where => ({ and: conditions })
+
+// Предпросмотр включён (подписанная кука Next.js) и сотрудник вошёл в админку.
+export const isPreview = cache(async (): Promise<boolean> => {
+  if (!(await draftMode()).isEnabled) return false
+  const payload = await getPayloadClient()
+  const { user } = await payload.auth({ headers: await headers() })
+  return Boolean(user)
+})
+
+// Условие для одного документа по адресу: в предпросмотре - последняя
+// версия, включая черновик.
+async function bySlug(slug: string) {
+  const preview = await isPreview()
+  const where: Where = { slug: { equals: slug } }
+  return { where: preview ? where : and(published, where), draft: preview }
+}
 
 export const getSiteChrome = cache(async () => {
   const payload = await getPayloadClient()
@@ -62,10 +79,9 @@ export const getIssueBySlug = cache(async (slug: string): Promise<Issue | null> 
   const payload = await getPayloadClient()
   const { docs } = await payload.find({
     collection: 'issues',
-    where: and(published, { slug: { equals: slug } }),
+    ...(await bySlug(slug)),
     limit: 1,
     depth: 1,
-    draft: false,
   })
   return docs[0] ?? null
 })
@@ -95,10 +111,9 @@ export const getArticleBySlug = cache(async (slug: string): Promise<Article | nu
   const payload = await getPayloadClient()
   const { docs } = await payload.find({
     collection: 'articles',
-    where: and(published, { slug: { equals: slug } }),
+    ...(await bySlug(slug)),
     limit: 1,
     depth: 2,
-    draft: false,
   })
   return docs[0] ?? null
 })
@@ -107,10 +122,9 @@ export const getPageBySlug = cache(async (slug: string): Promise<Page | null> =>
   const payload = await getPayloadClient()
   const { docs } = await payload.find({
     collection: 'pages',
-    where: and(published, { slug: { equals: slug } }),
+    ...(await bySlug(slug)),
     limit: 1,
     depth: 1,
-    draft: false,
   })
   return docs[0] ?? null
 })

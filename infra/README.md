@@ -21,7 +21,8 @@
 | Журнал systemd | Не больше 200 МБ (диск маленький) | `/etc/systemd/journald.conf.d/90-primediva.conf` |
 | Docker | Docker Engine и `docker compose` из официального репозитория Docker. Логи контейнеров: не больше 3 файлов по 10 МБ на контейнер. `live-restore`: контейнеры продолжают работать, пока обновляется сам Docker | `/etc/docker/daemon.json` |
 
-Чего здесь пока нет: бэкапы базы и медиа, хранилище фото в S3 (следующие шаги).
+Чего здесь пока нет: регулярные бэкапы базы и медиа, хранилище фото в S3 (следующие шаги).
+Есть только копия базы перед каждой выкладкой (см. «Как идёт деплой»).
 
 ## Выкладка сайта
 
@@ -82,9 +83,22 @@ curl -s https://primediva.ru/robots.txt   # не должно быть «Disallo
    (`.github/workflows/deploy.yml`).
 2. GitHub Actions собирает образ и по SSH (ключ `github-actions-deploy`
    у пользователя `deploy`) запускает `infra/deploy/remote-deploy.sh`.
-3. Скрипт обновляет Caddy, скачивает образ, перезапускает контейнеры,
-   ждёт ответа `/healthz` (миграции базы применяются при запуске приложения)
-   и удаляет неиспользуемые образы.
+3. Скрипт обновляет Caddy, скачивает образ, **делает копию базы**
+   (`/srv/primediva/<окружение>/backups/predeploy-*.sql.gz`, хранятся 5 последних,
+   права 600), перезапускает контейнеры, ждёт ответа `/healthz` (миграции базы
+   применяются при запуске приложения) и удаляет неиспользуемые образы.
+   Если копия не получилась, выкладка останавливается до перезапуска.
+
+Вернуть базу из копии (только с согласия владельца, приложение остановить):
+
+```bash
+cd /srv/primediva/production
+docker compose -p primediva-production --env-file .env --env-file release.env -f compose.yml stop app
+gunzip -c backups/predeploy-<дата>.sql.gz | docker compose -p primediva-production --env-file .env \
+  --env-file release.env -f compose.yml exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
+```
+
+(перед этим базу нужно очистить или пересоздать - восстановление поверх существующих таблиц даст ошибки).
 
 Для этого в настройках репозитория (Settings → Secrets and variables →
 Actions) нужны секреты `DEPLOY_SSH_KEY` (закрытый ключ), `DEPLOY_HOST`

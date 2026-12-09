@@ -14,6 +14,20 @@ const nextConfig: NextConfig = {
     // Картинки только свои (медиатека Payload), никаких внешних источников.
     localPatterns: [{ pathname: '/api/media/file/**' }],
   },
+  // Страницу согласия коннектора нельзя встроить в чужой сайт (защита
+  // от подмены кликов).
+  async headers() {
+    return [
+      {
+        source: '/oauth/:path*',
+        headers: [
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+        ],
+      },
+    ]
+  },
   webpack: (webpackConfig) => {
     webpackConfig.resolve.extensionAlias = {
       '.cjs': ['.cts', '.cjs'],

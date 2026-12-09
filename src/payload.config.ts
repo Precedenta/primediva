@@ -15,6 +15,7 @@ import { Pages } from './collections/Pages'
 import { People } from './collections/People'
 import { Rubrics } from './collections/Rubrics'
 import { Users } from './collections/Users'
+import { ConnectorClients, ConnectorSessions } from './connector/collections'
 import { Footer, Navigation, SiteSettings } from './globals'
 import { migrations } from './migrations'
 
@@ -47,7 +48,18 @@ export default buildConfig({
     supportedLanguages: { ru },
     fallbackLanguage: 'ru',
   },
-  collections: [Articles, Issues, Rubrics, People, Brands, Pages, Media, Users],
+  collections: [
+    Articles,
+    Issues,
+    Rubrics,
+    People,
+    Brands,
+    Pages,
+    Media,
+    Users,
+    ConnectorSessions,
+    ConnectorClients,
+  ],
   globals: [SiteSettings, Navigation, Footer],
   editor: lexicalEditor(),
   db: postgresAdapter({

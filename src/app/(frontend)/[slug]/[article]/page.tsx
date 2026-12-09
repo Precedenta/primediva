@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { notFound, permanentRedirect } from 'next/navigation'
+import { notFound, permanentRedirect, redirect } from 'next/navigation'
 import type { ReactNode } from 'react'
 
 import { CardRow } from '@/components/ArticleCard'
@@ -11,7 +11,7 @@ import { MediaImage } from '@/components/MediaImage'
 import { Container, SectionHead } from '@/components/Section'
 import { adDisclosureLine, isAdvertisement } from '@/lib/adMarking'
 import { delay } from '@/lib/cx'
-import { articleHref, asDoc, asMedia, getArticleBySlug, getArticles } from '@/lib/data'
+import { articleHref, asDoc, asMedia, getArticleBySlug, getArticles, isPreview } from '@/lib/data'
 import { formatDate, readingMinutes, readingTimeLabel, TYPE_LABELS } from '@/lib/format'
 import type { Article, Media, Person, Rubric } from '@/payload-types'
 
@@ -225,8 +225,12 @@ export default async function ArticlePage({ params }: Props) {
   if (!article) notFound()
 
   const rubric = asDoc<Rubric>(article.rubric)
-  // Материал перенесли в другую рубрику - ведём на правильный адрес.
-  if (rubric && rubric.slug !== rubricSlug) permanentRedirect(articleHref(article))
+  // Материал перенесли в другую рубрику - ведём на правильный адрес
+  // (в предпросмотре - временно: черновик ещё может поменяться).
+  if (rubric && rubric.slug !== rubricSlug) {
+    if (await isPreview()) redirect(articleHref(article))
+    permanentRedirect(articleHref(article))
+  }
 
   const isAd = isAdvertisement(article)
   const erid = isAd ? article.advertising?.erid : null

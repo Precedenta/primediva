@@ -61,9 +61,23 @@ fi
 
 log "Приложение: $ENV_NAME"
 cd "$BASE/$ENV_NAME"
+compose() { docker compose -p "primediva-$ENV_NAME" --env-file .env --env-file release.env -f compose.yml "$@"; }
+
+# Копия базы перед обновлением: новая версия может применить миграции.
+# Хранятся 5 последних копий в $BASE/$ENV_NAME/backups (база маленькая).
+if [[ -f release.env ]] && compose ps --status running --services 2>/dev/null | grep -qx postgres; then
+  log "Копия базы перед обновлением"
+  install -d -m 700 backups
+  backup="backups/predeploy-$(date -u +%Y%m%d-%H%M%S).sql.gz"
+  compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner' | gzip >"$backup.tmp"
+  mv "$backup.tmp" "$backup"
+  chmod 600 "$backup"
+  echo "    $backup ($(du -h "$backup" | cut -f1))"
+  ls -1t backups/predeploy-*.sql.gz | tail -n +6 | xargs -r rm -f
+fi
+
 install -m 644 "$DEPLOY_DIR/compose/app.yml" compose.yml
 printf 'IMAGE=%s\nENV_NAME=%s\n' "$IMAGE" "$ENV_NAME" >release.env
-compose() { docker compose -p "primediva-$ENV_NAME" --env-file .env --env-file release.env -f compose.yml "$@"; }
 compose up -d --remove-orphans
 
 log "Жду, пока приложение ответит (миграции применяются при запуске)"

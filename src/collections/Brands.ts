@@ -10,6 +10,8 @@ export const Brands: CollectionConfig = {
     useAsTitle: 'name',
     defaultColumns: ['name', 'website', 'updatedAt'],
   },
+  // Удаление - сначала в корзину, вернуть можно в админке.
+  trash: true,
   access: {
     read: anyone,
     create: isLoggedIn,

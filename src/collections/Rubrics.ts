@@ -12,6 +12,8 @@ export const Rubrics: CollectionConfig = {
     useAsTitle: 'title',
     defaultColumns: ['title', 'slug', 'order'],
   },
+  // Удаление - сначала в корзину, вернуть можно в админке.
+  trash: true,
   access: {
     read: anyone,
     create: isLoggedIn,

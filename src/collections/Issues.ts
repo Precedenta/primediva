@@ -12,6 +12,8 @@ export const Issues: CollectionConfig = {
     useAsTitle: 'title',
     defaultColumns: ['title', 'number', 'releaseDate', '_status'],
   },
+  // Удаление - сначала в корзину, вернуть можно в админке.
+  trash: true,
   access: {
     read: publishedOrLoggedIn,
     create: isLoggedIn,
