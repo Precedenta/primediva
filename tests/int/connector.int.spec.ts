@@ -380,6 +380,7 @@ describe('инструменты от имени сотрудника', () => {
     const names = (list.body.result.tools as { name: string }[]).map((t) => t.name).sort()
     expect(names).toEqual(
       [
+        'cancel_scheduled',
         'check_draft',
         'create_article',
         'get_article',
@@ -389,14 +390,18 @@ describe('инструменты от имени сотрудника', () => {
         'import_photo_from_url',
         'list_articles',
         'list_items',
+        'list_scheduled',
+        'list_versions',
         'move_to_trash',
         'publish',
         'restore_from_trash',
+        'restore_version',
         'save_brand',
         'save_issue',
         'save_page',
         'save_person',
         'save_rubric',
+        'schedule_publish',
         'set_photo_focus',
         'site_overview',
         'unpublish',
@@ -760,5 +765,87 @@ describe('проверка черновика', () => {
     const { token } = createShareToken({ collection: 'articles', id: 7, user: editor.id })
     expect(readShareToken(token)).toMatchObject({ collection: 'articles', id: 7, user: editor.id })
     expect(readShareToken(`${token}x`)).toBeNull()
+  })
+})
+
+describe('версии и отложенная публикация', () => {
+  it('история версий: прежняя версия возвращается черновиком', async () => {
+    const created = await tool(access, 'create_article', {
+      title: `Версия один ${uid}`,
+      rubric: rubric.id,
+    })
+    const id = (created.data.article as { id: number }).id
+    cleanup.push({ collection: 'articles', id })
+    expect((await tool(access, 'publish', { collection: 'articles', id })).isError).toBe(false)
+    const updated = await tool(access, 'update_article', { id, title: `Версия два ${uid}` })
+    expect(updated.isError, updated.text).toBe(false)
+
+    const list = await tool(access, 'list_versions', { collection: 'articles', id })
+    expect(list.isError, list.text).toBe(false)
+    const versions = list.data.versions as { version_id: string; title: string; status: string }[]
+    expect(versions[0].title).toBe(`Версия два ${uid}`)
+    const first = versions.find(
+      (v) => v.title === `Версия один ${uid}` && v.status === 'опубликована',
+    )
+    expect(first).toBeTruthy()
+
+    const restored = await tool(access, 'restore_version', {
+      collection: 'articles',
+      version_id: first!.version_id,
+    })
+    expect(restored.isError, restored.text).toBe(false)
+    const latest = await payload.findByID({ collection: 'articles', id, draft: true })
+    expect(latest.title).toBe(`Версия один ${uid}`)
+    expect(latest._status).toBe('draft')
+    // на сайте - опубликованная версия, она не менялась
+    const live = await payload.findByID({ collection: 'articles', id, draft: false })
+    expect(live._status).toBe('published')
+  })
+
+  it('расписание: запланировать, увидеть, отменить; реклама без маркировки - нельзя', async () => {
+    const created = await tool(access, 'create_article', {
+      title: `По расписанию ${uid}`,
+      rubric: rubric.id,
+    })
+    const id = (created.data.article as { id: number }).id
+    cleanup.push({ collection: 'articles', id })
+    const at = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString()
+
+    const scheduled = await tool(access, 'schedule_publish', { collection: 'articles', id, at })
+    expect(scheduled.isError, scheduled.text).toBe(false)
+    const jobId = scheduled.data.job_id
+    const duplicate = await tool(access, 'schedule_publish', { collection: 'articles', id, at })
+    expect(duplicate.isError).toBe(true)
+
+    const list = await tool(access, 'list_scheduled', { collection: 'articles', id })
+    expect(list.isError, list.text).toBe(false)
+    expect((list.data.scheduled as { job_id: unknown; action: string }[])[0]).toMatchObject({
+      job_id: jobId,
+      action: 'publish',
+    })
+
+    const cancelled = await tool(access, 'cancel_scheduled', { job_id: jobId })
+    expect(cancelled.isError, cancelled.text).toBe(false)
+    const after = await tool(access, 'list_scheduled', { collection: 'articles', id })
+    expect(after.data.scheduled).toEqual([])
+
+    const past = await tool(access, 'schedule_publish', {
+      collection: 'articles',
+      id,
+      at: '2020-01-01T10:00',
+    })
+    expect(past.isError).toBe(true)
+    expect(past.text).toContain('прошло')
+
+    const ad = await tool(access, 'create_article', {
+      title: `Реклама по расписанию ${uid}`,
+      type: 'partner',
+      rubric: rubric.id,
+    })
+    const adId = (ad.data.article as { id: number }).id
+    cleanup.push({ collection: 'articles', id: adId })
+    const refused = await tool(access, 'schedule_publish', { collection: 'articles', id: adId, at })
+    expect(refused.isError).toBe(true)
+    expect(refused.text).toContain('erid')
   })
 })

@@ -15,6 +15,7 @@ import { registerDirectoryTools } from './tools/directory'
 import { registerIssueAndPageTools } from './tools/issues'
 import { registerLifecycleTools } from './tools/lifecycle'
 import { registerMediaTools } from './tools/media'
+import { registerVersionTools } from './tools/versions'
 
 export const SERVER_INFO = { name: 'primediva', title: 'PRIME DIVA', version: '1.0.0' }
 
@@ -92,5 +93,6 @@ export function createMcpServer(payload: Payload, user: ConnectorUser) {
   registerDirectoryTools(server, ctx)
   registerMediaTools(server, ctx)
   registerLifecycleTools(server, ctx)
+  registerVersionTools(server, ctx)
   return server
 }
