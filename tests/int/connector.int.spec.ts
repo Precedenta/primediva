@@ -773,10 +773,12 @@ describe('версии и отложенная публикация', () => {
     const created = await tool(access, 'create_article', {
       title: `Версия один ${uid}`,
       rubric: rubric.id,
+      hero_image: mediaId,
     })
     const id = (created.data.article as { id: number }).id
     cleanup.push({ collection: 'articles', id })
-    expect((await tool(access, 'publish', { collection: 'articles', id })).isError).toBe(false)
+    const published = await tool(access, 'publish', { collection: 'articles', id })
+    expect(published.isError, published.text).toBe(false)
     const updated = await tool(access, 'update_article', { id, title: `Версия два ${uid}` })
     expect(updated.isError, updated.text).toBe(false)
 
