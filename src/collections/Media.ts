@@ -5,6 +5,10 @@ import { anyone, isLoggedIn } from '@/access'
 
 const webp = { format: 'webp' as const, options: { quality: 80 } }
 
+// Папка с файлами фото (пока нет S3): её же проверяет загрузка из чата,
+// чтобы не заполнить диск сервера.
+export const MEDIA_DIR = process.env.MEDIA_DIR || path.resolve(process.cwd(), 'media')
+
 export const Media: CollectionConfig = {
   slug: 'media',
   labels: { singular: 'Медиафайл', plural: 'Медиатека' },
@@ -21,7 +25,7 @@ export const Media: CollectionConfig = {
   },
   upload: {
     // Папка для файлов, пока нет S3 (шаг 3): в контейнере - том /app/media.
-    staticDir: process.env.MEDIA_DIR || path.resolve(process.cwd(), 'media'),
+    staticDir: MEDIA_DIR,
     mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/avif'],
     // Точка фокуса: при кадрировании под разные форматы важное остаётся в кадре.
     focalPoint: true,
@@ -50,5 +54,14 @@ export const Media: CollectionConfig = {
     },
     { name: 'caption', type: 'text', label: 'Подпись' },
     { name: 'photographer', type: 'text', label: 'Автор съёмки' },
+    {
+      name: 'source',
+      type: 'text',
+      label: 'Источник',
+      admin: {
+        description:
+          'Откуда фото: «съёмка редакции», пресс-служба, сайт бренда, ссылка. Чат заполняет при загрузке.',
+      },
+    },
   ],
 }

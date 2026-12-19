@@ -331,6 +331,10 @@ export interface Media {
   alt: string;
   caption?: string | null;
   photographer?: string | null;
+  /**
+   * Откуда фото: «съёмка редакции», пресс-служба, сайт бренда, ссылка. Чат заполняет при загрузке.
+   */
+  source?: string | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -1129,6 +1133,7 @@ export interface MediaSelect<T extends boolean = true> {
   alt?: T;
   caption?: T;
   photographer?: T;
+  source?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;
