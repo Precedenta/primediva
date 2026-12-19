@@ -73,11 +73,11 @@ const safeLookup: LookupFunction = (hostname, options, callback) => {
   })
 }
 
-// Ссылка годится: https, без логина, не на внутренний адрес (если адрес
+// Ссылка годится: https (http - только если allowHttp), без логина, не на внутренний адрес (если адрес
 // записан цифрами - DNS не спрашивается, поэтому проверяем здесь).
-export function checkPublicUrl(url: URL) {
+export function checkPublicUrl(url: URL, { allowHttp = false }: { allowHttp?: boolean } = {}) {
   const local = _internal_outbound.allowPrivate
-  if (url.protocol !== 'https:' && !(local && url.protocol === 'http:'))
+  if (url.protocol !== 'https:' && !((local || allowHttp) && url.protocol === 'http:'))
     throw new SafeNetError('Нужна ссылка, которая начинается с https://')
   if (url.username || url.password)
     throw new SafeNetError('Ссылка с логином и паролем не подходит.')

@@ -116,12 +116,12 @@ async function probe(raw: string): Promise<LinkResult> {
     return { url: raw, problem: 'неверная ссылка' }
   }
   if (url.protocol === 'mailto:' || url.protocol === 'tel:') return { url: raw, problem: null }
-  if (url.protocol === 'http:') url = new URL(raw.replace(/^http:/, 'https:'))
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), LINK_TIMEOUT_MS)
   try {
     for (let redirects = 0; redirects <= 5; redirects++) {
-      checkPublicUrl(url)
+      // http проверяем как есть (о нём отдельное замечание); внутренние адреса - нет
+      checkPublicUrl(url, { allowHttp: true })
       let response = await outboundGet(url, { signal: controller.signal, method: 'HEAD' })
       // некоторые сайты не отвечают на HEAD - спросим обычным запросом
       if (response.statusCode === 405 || response.statusCode === 501) {
@@ -143,7 +143,7 @@ async function probe(raw: string): Promise<LinkResult> {
   } catch (error) {
     if (controller.signal.aborted) return { url: raw, problem: 'сайт не ответил за 6 секунд' }
     if (error instanceof SafeNetError || (error as Error)?.cause instanceof SafeNetError)
-      return { url: raw, problem: 'ссылка ведёт на внутренний адрес или без https' }
+      return { url: raw, problem: 'ссылка ведёт на внутренний адрес' }
     const code = (error as { code?: string })?.code
     if (code === 'ENOTFOUND') return { url: raw, problem: 'такого сайта нет' }
     return { url: raw, problem: 'не открывается' }
