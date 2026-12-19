@@ -2,16 +2,19 @@
 // ChatGPT), проверить, что это действительно фото, и что на сервере есть
 // место. Пока нет хранилища S3, фото лежат на диске сервера (30 ГБ) -
 // поэтому лимиты строгие.
-import { lookup as dnsLookup, type LookupAddress } from 'node:dns'
 import { statfs } from 'node:fs/promises'
-import http, { type IncomingMessage } from 'node:http'
-import https from 'node:https'
-import type { LookupFunction } from 'node:net'
-import { BlockList, isIP } from 'node:net'
 
 import sharp, { type Metadata } from 'sharp'
 
 import { slugify } from '@/lib/slugify'
+
+import { _internal_outbound, checkPublicUrl, outboundGet, SafeNetError as PhotoError } from './net'
+
+// Ошибки загрузки фото (и запрета адреса) - понятные сообщения для чата.
+export { PhotoError }
+// Только для тестов: разрешить адреса внутри сети (тестовый сервер на localhost).
+export { _internal_outbound as _internal_photoFetch }
+export { isPublicAddress } from './net'
 
 const MB = 1024 * 1024
 
@@ -33,103 +36,6 @@ export function minFreeBytes(): number {
   return (Number.isFinite(gb) && gb > 0 ? gb : 4) * 1024 * MB
 }
 
-// Только для тестов: разрешить адреса внутри сети (тестовый сервер на
-// localhost). В работе сайта всегда false.
-export const _internal_photoFetch = { allowPrivate: false }
-
-// --- Куда можно ходить за фото ----------------------------------------------
-// Только в интернет: не на сам сервер, не во внутреннюю сеть, не в служебные
-// адреса. Иначе чат (или чужая ссылка) мог бы заставить сервер прочитать то,
-// что снаружи не видно.
-
-const blocked = new BlockList()
-const V4: [string, number][] = [
-  ['0.0.0.0', 8],
-  ['10.0.0.0', 8],
-  ['100.64.0.0', 10],
-  ['127.0.0.0', 8],
-  ['169.254.0.0', 16],
-  ['172.16.0.0', 12],
-  ['192.0.0.0', 24],
-  ['192.0.2.0', 24],
-  ['192.88.99.0', 24],
-  ['192.168.0.0', 16],
-  ['198.18.0.0', 15],
-  ['198.51.100.0', 24],
-  ['203.0.113.0', 24],
-  ['224.0.0.0', 4],
-  ['240.0.0.0', 4],
-]
-const V6: [string, number][] = [
-  ['::', 128],
-  ['::1', 128],
-  ['64:ff9b::', 96],
-  ['100::', 64],
-  ['2001:db8::', 32],
-  ['fc00::', 7],
-  ['fe80::', 10],
-  ['ff00::', 8],
-]
-// Адреса вида ::ffff:127.0.0.1 BlockList сам сверяет с правилами IPv4.
-for (const [net, prefix] of V4) blocked.addSubnet(net, prefix, 'ipv4')
-for (const [net, prefix] of V6) blocked.addSubnet(net, prefix, 'ipv6')
-
-export function isPublicAddress(address: string): boolean {
-  const family = isIP(address)
-  if (family === 4) return !blocked.check(address, 'ipv4')
-  if (family === 6) return !blocked.check(address, 'ipv6')
-  return false
-}
-
-export class PhotoError extends Error {}
-
-const BLOCKED_HOST =
-  'Эта ссылка ведёт не в интернет (внутренний адрес). Нужна обычная ссылка на фото.'
-
-const safeLookup: LookupFunction = (hostname, options, callback) => {
-  dnsLookup(hostname, { ...options, all: true }, (error, addresses) => {
-    if (error) return callback(error, '', 4)
-    const list = addresses as unknown as LookupAddress[]
-    if (
-      list.length === 0 ||
-      (!_internal_photoFetch.allowPrivate && list.some((a) => !isPublicAddress(a.address)))
-    ) {
-      return callback(new PhotoError(BLOCKED_HOST), '', 4)
-    }
-    if (options.all) return (callback as (e: null, a: LookupAddress[]) => void)(null, list)
-    callback(null, list[0].address, list[0].family)
-  })
-}
-
-function checkUrl(url: URL) {
-  const local = _internal_photoFetch.allowPrivate
-  if (url.protocol !== 'https:' && !(local && url.protocol === 'http:'))
-    throw new PhotoError('Нужна ссылка, которая начинается с https://')
-  if (url.username || url.password) throw new PhotoError('Ссылка с логином и паролем не подходит.')
-  const host = url.hostname.replace(/^\[|\]$/g, '')
-  if (isIP(host) && !local && !isPublicAddress(host)) throw new PhotoError(BLOCKED_HOST)
-}
-
-function request(url: URL, signal: AbortSignal): Promise<IncomingMessage> {
-  const client = url.protocol === 'https:' ? https : http
-  return new Promise((resolve, reject) => {
-    const req = client.get(
-      url,
-      {
-        lookup: safeLookup,
-        signal,
-        headers: {
-          'User-Agent': 'PRIME DIVA media import',
-          Accept: 'image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8',
-          'Accept-Encoding': 'identity',
-        },
-      },
-      resolve,
-    )
-    req.on('error', reject)
-  })
-}
-
 const TOO_BIG = `Фото больше ${PHOTO_LIMITS.maxBytes / MB} МБ. Уменьшите его или загрузите в админке.`
 
 export type Downloaded = { data: Buffer; url: string; contentType: string | null }
@@ -145,8 +51,11 @@ export async function downloadPhoto(raw: string): Promise<Downloaded> {
   const timer = setTimeout(() => controller.abort(), PHOTO_LIMITS.timeoutMs)
   try {
     for (let redirects = 0; ; redirects++) {
-      checkUrl(url)
-      const response = await request(url, controller.signal)
+      checkPublicUrl(url)
+      const response = await outboundGet(url, {
+        signal: controller.signal,
+        accept: 'image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8',
+      })
       const status = response.statusCode ?? 0
       if (status >= 300 && status < 400 && response.headers.location) {
         response.resume()

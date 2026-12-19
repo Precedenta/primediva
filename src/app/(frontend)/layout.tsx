@@ -4,7 +4,8 @@ import type { ReactNode } from 'react'
 import { MotionLayer } from '@/components/fx/MotionLayer'
 import { PreviewBar } from '@/components/PreviewBar'
 import { SiteFooter, SiteHeader } from '@/components/SiteChrome'
-import { isPreview } from '@/lib/data'
+import { getPreviewState } from '@/lib/data'
+import { formatDateTime } from '@/lib/format'
 
 import { fontVariables } from './fonts'
 import './globals.css'
@@ -30,7 +31,7 @@ export const viewport: Viewport = {
 const JS_FLAG = "document.documentElement.classList.add('js')"
 
 export default async function FrontendLayout({ children }: { children: ReactNode }) {
-  const preview = await isPreview()
+  const { staff, share } = await getPreviewState()
   return (
     <html lang="ru" className={fontVariables} suppressHydrationWarning>
       <head>
@@ -48,7 +49,12 @@ export default async function FrontendLayout({ children }: { children: ReactNode
         <main id="main">{children}</main>
         <SiteFooter />
         <MotionLayer />
-        {preview ? <PreviewBar /> : null}
+        {staff ? <PreviewBar label="Предпросмотр: видны черновики" /> : null}
+        {share ? (
+          <PreviewBar
+            label={`Предпросмотр черновика - ссылка действует до ${formatDateTime(share.expiresAt)}`}
+          />
+        ) : null}
       </body>
     </html>
   )

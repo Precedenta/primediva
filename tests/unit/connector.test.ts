@@ -6,6 +6,8 @@ import { randomToken, sha256, verifyPkce, verifySecret } from '@/connector/crypt
 import { readClientCredentials, withParams } from '@/connector/oauth'
 import { downloadPhoto, inspectPhoto, isPublicAddress, photoFileName } from '@/connector/photos'
 import { safePath } from '@/connector/preview'
+import { createShareToken, readShareToken } from '@/connector/share'
+import { richTextIsEmpty, richTextLinks } from '@/connector/check'
 import { rateLimited, resetRateLimits } from '@/connector/rateLimit'
 import { RESERVED_SLUGS } from '@/lib/slugify'
 
@@ -196,5 +198,61 @@ describe('фото из чата: что внутри файла', () => {
     expect(photoFileName('webp', null, '/images/2026/IMG_0042.jpeg')).toBe('img-0042.webp')
     expect(photoFileName('png', '', '/', 'Показ Dior')).toBe('pokaz-dior.png')
     expect(photoFileName('png', '***')).toBe('photo.png')
+  })
+})
+
+describe('ссылка на предпросмотр на 24 часа', () => {
+  process.env.PAYLOAD_SECRET ||= 'unit-test-secret'
+  const grant = { collection: 'articles' as const, id: 42, user: 3 }
+
+  it('читается, пока не истекла', () => {
+    const now = Date.now()
+    const { token, expiresAt } = createShareToken(grant, now)
+    expect(expiresAt).toBe(now + 24 * 60 * 60 * 1000)
+    expect(readShareToken(token, now + 1000)).toEqual({ ...grant, expiresAt })
+    expect(readShareToken(token, expiresAt + 1)).toBeNull()
+  })
+
+  it('подделка и мусор не проходят', () => {
+    const { token } = createShareToken(grant)
+    const [body, signature] = token.split('.')
+    const forged = Buffer.from(
+      JSON.stringify({ c: 'articles', i: 43, u: 3, e: Date.now() + 1e9 }),
+    ).toString('base64url')
+    expect(readShareToken(`${forged}.${signature}`)).toBeNull()
+    const flipped = signature.endsWith('A') ? 'B' : 'A'
+    expect(readShareToken(`${body}.${signature.slice(0, -1)}${flipped}`)).toBeNull()
+    expect(readShareToken(`${token}.x`)).toBeNull()
+    expect(readShareToken('')).toBeNull()
+    expect(readShareToken(null)).toBeNull()
+    expect(readShareToken('abc')).toBeNull()
+  })
+})
+
+describe('проверка черновика: текст редактора', () => {
+  const doc = (children: unknown[]) => ({ root: { type: 'root', children } })
+
+  it('пустой текст', () => {
+    expect(richTextIsEmpty(null)).toBe(true)
+    expect(
+      richTextIsEmpty(doc([{ type: 'paragraph', children: [{ type: 'text', text: '  ' }] }])),
+    ).toBe(true)
+    expect(
+      richTextIsEmpty(doc([{ type: 'paragraph', children: [{ type: 'text', text: 'Да' }] }])),
+    ).toBe(false)
+  })
+
+  it('внешние ссылки, внутренние - пропускаются', () => {
+    const value = doc([
+      {
+        type: 'paragraph',
+        children: [
+          { type: 'link', fields: { linkType: 'custom', url: ' https://a.ru/x ' }, children: [] },
+          { type: 'autolink', fields: { url: 'https://b.ru' }, children: [] },
+          { type: 'link', fields: { linkType: 'internal', doc: { value: 1 } }, children: [] },
+        ],
+      },
+    ])
+    expect(richTextLinks(value)).toEqual(['https://a.ru/x', 'https://b.ru'])
   })
 })

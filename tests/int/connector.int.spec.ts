@@ -380,6 +380,7 @@ describe('инструменты от имени сотрудника', () => {
     const names = (list.body.result.tools as { name: string }[]).map((t) => t.name).sort()
     expect(names).toEqual(
       [
+        'check_draft',
         'create_article',
         'get_article',
         'get_issue',
@@ -695,5 +696,69 @@ describe('фото из чата', () => {
     }
 
     expect((await payload.count({ collection: 'media' })).totalDocs).toBe(before.totalDocs)
+  })
+})
+
+describe('проверка черновика', () => {
+  let site: Server
+  let base = ''
+
+  beforeAll(async () => {
+    _internal_photoFetch.allowPrivate = true
+    site = createServer((req, res) => {
+      if (req.url === '/ok') return res.writeHead(200).end('ok')
+      if (req.url === '/moved') return res.writeHead(301, { Location: '/ok' }).end()
+      res.writeHead(404).end()
+    })
+    await new Promise<void>((resolve) => site.listen(0, '127.0.0.1', resolve))
+    base = `http://127.0.0.1:${(site.address() as AddressInfo).port}`
+  })
+
+  afterAll(async () => {
+    _internal_photoFetch.allowPrivate = false
+    await new Promise((resolve) => site.close(resolve))
+  })
+
+  type Problem = { where: string; message: string }
+
+  it('реклама без маркировки, битая ссылка, пустой блок, нет главного фото', async () => {
+    const created = await tool(access, 'create_article', {
+      title: `На проверку ${uid}`,
+      type: 'partner',
+      rubric: rubric.id,
+      content: [
+        {
+          type: 'text',
+          markdown: `Рабочая [ссылка](${base}/moved) и [битая](${base}/missing).`,
+        },
+        { type: 'quote', text: ' ' },
+      ],
+    })
+    expect(created.isError, created.text).toBe(false)
+    const id = (created.data.article as { id: number }).id
+    cleanup.push({ collection: 'articles', id })
+
+    const check = await tool(access, 'check_draft', { collection: 'articles', id })
+    expect(check.isError, check.text).toBe(false)
+    const errors = check.data.errors as Problem[]
+    const warnings = check.data.warnings as Problem[]
+    expect(check.data.ready_to_publish).toBe(false)
+    expect(errors.map((e) => e.where)).toEqual(
+      expect.arrayContaining(['advertising.advertiserName', 'advertising.erid']),
+    )
+    const text = warnings.map((w) => w.message).join('\n')
+    expect(text).toContain('Нет главного фото')
+    expect(text).toContain('Нет лида')
+    expect(text).toContain(`${base}/missing: страница не найдена`)
+    expect(text).not.toContain(`${base}/moved:`)
+    expect(check.data.links_checked).toBe(2)
+    expect(check.data.share_link).toContain('/preview/share?t=')
+  })
+
+  it('ссылка на 24 часа подписана и не подделывается', async () => {
+    const { createShareToken, readShareToken } = await import('@/connector/share')
+    const { token } = createShareToken({ collection: 'articles', id: 7, user: editor.id })
+    expect(readShareToken(token)).toMatchObject({ collection: 'articles', id: 7, user: editor.id })
+    expect(readShareToken(`${token}x`)).toBeNull()
   })
 })

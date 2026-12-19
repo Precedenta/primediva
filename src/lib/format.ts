@@ -26,6 +26,17 @@ export function formatDate(date: string | null | undefined): string | null {
   )
 }
 
+// «21 декабря, 14:30» по Москве
+export function formatDateTime(date: string | number | Date): string {
+  return new Intl.DateTimeFormat('ru-RU', {
+    day: 'numeric',
+    month: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: MSK,
+  }).format(new Date(date))
+}
+
 // «декабрь 2026»
 export function formatMonth(date: string | null | undefined): string {
   if (!date) return ''
