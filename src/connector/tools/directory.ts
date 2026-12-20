@@ -21,7 +21,7 @@ const SEARCH_FIELDS: Record<Listable, string[]> = {
   rubrics: ['title'],
   people: ['name'],
   brands: ['name'],
-  media: ['alt', 'caption', 'filename', 'photographer'],
+  media: ['alt', 'caption', 'filename', 'photographer', 'source'],
 }
 
 const SORT: Record<Listable, string> = {
@@ -87,6 +87,7 @@ function itemForChat(collection: Listable, doc: Record<string, unknown>) {
         alt: media.alt,
         caption: media.caption ?? null,
         photographer: media.photographer ?? null,
+        source: media.source ?? null,
         filename: media.filename,
         width: media.width,
         height: media.height,
@@ -293,22 +294,24 @@ export function registerDirectoryTools(server: McpServer, ctx: ToolContext) {
     {
       title: 'Описание фото',
       description:
-        'Изменить описание фото в медиатеке: alt (что на фото, для незрячих), подпись, автор съёмки. ' +
+        'Изменить описание фото в медиатеке: alt (что на фото, для незрячих), подпись, автор съёмки, источник. ' +
         'Сам файл не меняется. Менять только по просьбе редакции.',
       inputSchema: {
         id: z.number().int().positive(),
         alt: z.string().min(1).optional(),
         caption: z.string().nullable().optional(),
         photographer: z.string().nullable().optional(),
+        source: z.string().nullable().optional(),
       },
       annotations: { idempotentHint: true },
     },
-    ({ id, alt, caption, photographer }) =>
+    ({ id, alt, caption, photographer, source }) =>
       run(async () => {
         const data: Record<string, unknown> = {}
         if (alt !== undefined) data.alt = alt
         if (caption !== undefined) data.caption = caption
         if (photographer !== undefined) data.photographer = photographer
+        if (source !== undefined) data.source = source
         if (Object.keys(data).length === 0) throw new Error('Нечего менять.')
         const doc = await ctx.payload.update({
           collection: 'media',

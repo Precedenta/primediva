@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { grantedScope, isAllowedRedirectUri } from '@/connector/config'
 import { randomToken, sha256, verifyPkce, verifySecret } from '@/connector/crypto'
 import { readClientCredentials, withParams } from '@/connector/oauth'
+import { downloadPhoto, inspectPhoto, isPublicAddress, photoFileName } from '@/connector/photos'
 import { safePath } from '@/connector/preview'
 import { rateLimited, resetRateLimits } from '@/connector/rateLimit'
 import { RESERVED_SLUGS } from '@/lib/slugify'
@@ -145,4 +146,69 @@ it('адреса коннектора нельзя занять рубрикой
   expect(RESERVED_SLUGS).toContain('mcp')
   expect(RESERVED_SLUGS).toContain('oauth')
   expect(RESERVED_SLUGS).toContain('preview')
+})
+
+describe('фото из чата: куда можно ходить', () => {
+  it('внутренние и служебные адреса запрещены', () => {
+    for (const ip of [
+      '127.0.0.1',
+      '10.1.2.3',
+      '172.20.0.5',
+      '192.168.1.1',
+      '169.254.169.254',
+      '100.64.0.1',
+      '0.0.0.0',
+      '::1',
+      '::',
+      'fd00::1',
+      'fe80::1',
+      '::ffff:127.0.0.1',
+      'not-an-ip',
+    ]) {
+      expect(isPublicAddress(ip), ip).toBe(false)
+    }
+  })
+
+  it('обычные адреса в интернете разрешены', () => {
+    for (const ip of ['93.184.216.34', '77.88.55.88', '2a02:6b8::2:242']) {
+      expect(isPublicAddress(ip), ip).toBe(true)
+    }
+  })
+
+  it('только https и без внутренних адресов - ещё до скачивания', async () => {
+    await expect(downloadPhoto('http://example.com/a.jpg')).rejects.toThrow('https://')
+    await expect(downloadPhoto('ftp://example.com/a.jpg')).rejects.toThrow('https://')
+    await expect(downloadPhoto('не ссылка')).rejects.toThrow('Это не ссылка')
+    await expect(downloadPhoto('https://user:pw@example.com/a.jpg')).rejects.toThrow('логином')
+    await expect(downloadPhoto('https://127.0.0.1/a.jpg')).rejects.toThrow('не в интернет')
+    await expect(downloadPhoto('https://[::1]/a.jpg')).rejects.toThrow('не в интернет')
+    await expect(downloadPhoto('https://localhost/a.jpg')).rejects.toThrow('не в интернет')
+  })
+})
+
+describe('фото из чата: что внутри файла', () => {
+  it('тип - по содержимому; маленькое фото - с предупреждением', async () => {
+    const sharp = (await import('sharp')).default
+    const small = await sharp({
+      create: { width: 400, height: 300, channels: 3, background: '#cccccc' },
+    })
+      .png()
+      .toBuffer()
+    const info = await inspectPhoto(small)
+    expect(info).toMatchObject({ mimetype: 'image/png', ext: 'png', width: 400, height: 300 })
+    expect(info.warnings[0]).toContain('маленькое')
+  })
+
+  it('не картинка и SVG - отказ', async () => {
+    await expect(inspectPhoto(Buffer.from('<html></html>'))).rejects.toThrow('Это не фото')
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>')
+    await expect(inspectPhoto(svg)).rejects.toThrow()
+  })
+
+  it('имя файла латиницей', () => {
+    expect(photoFileName('jpg', 'Анна в студии.JPG')).toBe('anna-v-studii.jpg')
+    expect(photoFileName('webp', null, '/images/2026/IMG_0042.jpeg')).toBe('img-0042.webp')
+    expect(photoFileName('png', '', '/', 'Показ Dior')).toBe('pokaz-dior.png')
+    expect(photoFileName('png', '***')).toBe('photo.png')
+  })
 })

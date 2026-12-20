@@ -2,6 +2,8 @@
 // (регистрация -> согласие -> ключи -> обновление -> отзыв) и инструменты
 // от имени сотрудника. Запускается в CI.
 import { createHash } from 'node:crypto'
+import { createServer, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
 
 import config from '@payload-config'
 import { getPayload, type Payload } from 'payload'
@@ -13,6 +15,7 @@ import { POST as mcpPost } from '@/app/(connector)/mcp/route'
 import { POST as registerPost } from '@/app/(connector)/oauth/register/route'
 import { POST as tokenPost } from '@/app/(connector)/oauth/token/route'
 import { mcpResource, siteOrigin } from '@/connector/config'
+import { _internal_photoFetch } from '@/connector/photos'
 import { randomToken } from '@/connector/crypto'
 import { approveAuthorization, checkAuthorizeRequest } from '@/connector/oauth'
 import { resetRateLimits } from '@/connector/rateLimit'
@@ -385,6 +388,7 @@ describe('инструменты от имени сотрудника', () => {
         'get_issue',
         'get_page',
         'get_preview_link',
+        'import_photo_from_url',
         'list_articles',
         'list_items',
         'move_to_trash',
@@ -395,12 +399,27 @@ describe('инструменты от имени сотрудника', () => {
         'save_page',
         'save_person',
         'save_rubric',
+        'set_photo_focus',
         'site_overview',
         'unpublish',
         'update_article',
         'update_media_info',
+        'upload_photo',
       ].sort(),
     )
+    // ChatGPT передаёт прикреплённый файл только полю, отмеченному в openai/fileParams
+    const upload = (
+      list.body.result.tools as {
+        name: string
+        _meta?: Record<string, unknown>
+        inputSchema: { properties: Record<string, { required?: string[] }> }
+      }[]
+    ).find((t) => t.name === 'upload_photo')
+    expect(upload?._meta?.['openai/fileParams']).toEqual(['file'])
+    expect(upload?.inputSchema.properties.file.required?.sort()).toEqual([
+      'download_url',
+      'file_id',
+    ])
     expect(names.some((name) => /user|setting|global|delete/.test(name))).toBe(false)
   })
 
@@ -573,5 +592,111 @@ describe('инструменты от имени сотрудника', () => {
     expect(preview.data.preview).toBe(
       `${siteOrigin()}/preview?path=${encodeURIComponent(`/${rubric.slug}/${article.slug}`)}`,
     )
+  })
+})
+
+describe('фото из чата', () => {
+  // Тестовый «сайт с фото» на localhost: в работе сайта такие адреса
+  // запрещены, для теста - разрешены.
+  let files: Server
+  let base = ''
+  let jpeg: Buffer
+
+  beforeAll(async () => {
+    _internal_photoFetch.allowPrivate = true
+    jpeg = await placeholderJpeg({ width: 1600, height: 1000, from: '#d9c7b8', to: '#3a2a22' })
+    const big = Buffer.alloc(11 * 1024 * 1024, 1)
+    files = createServer((req, res) => {
+      if (req.url === '/photo.jpg')
+        return res.writeHead(200, { 'Content-Type': 'image/jpeg' }).end(jpeg)
+      if (req.url === '/moved') return res.writeHead(302, { Location: '/photo.jpg' }).end()
+      if (req.url === '/big.jpg') return res.writeHead(200).end(big)
+      if (req.url === '/page.html')
+        return res.writeHead(200, { 'Content-Type': 'image/jpeg' }).end('<html>не фото</html>')
+      res.writeHead(404).end()
+    })
+    await new Promise<void>((resolve) => files.listen(0, '127.0.0.1', resolve))
+    base = `http://127.0.0.1:${(files.address() as AddressInfo).port}`
+  })
+
+  afterAll(async () => {
+    _internal_photoFetch.allowPrivate = false
+    await new Promise((resolve) => files.close(resolve))
+  })
+
+  type Photo = { id: number; alt: string; source: string | null; width: number; url: string }
+
+  it('по ссылке: фото в медиатеке с источником, через переадресацию', async () => {
+    const result = await tool(access, 'import_photo_from_url', {
+      url: `${base}/moved`,
+      alt: `Показ ${uid}`,
+      photographer: 'Пресс-служба',
+    })
+    expect(result.isError, result.text).toBe(false)
+    const photo = result.data.media as Photo
+    cleanup.push({ collection: 'media', id: photo.id })
+    expect(photo.alt).toBe(`Показ ${uid}`)
+    expect(photo.source).toBe(`${base}/moved`)
+    expect(photo.width).toBe(1600)
+    expect(result.data.warnings).toEqual([])
+
+    const saved = await payload.findByID({ collection: 'media', id: photo.id })
+    expect(saved.photographer).toBe('Пресс-служба')
+    expect(saved.mimeType).toBe('image/jpeg')
+
+    const focus = await tool(access, 'set_photo_focus', { id: photo.id, x: 30, y: 20 })
+    expect(focus.isError, focus.text).toBe(false)
+    const refocused = await payload.findByID({ collection: 'media', id: photo.id })
+    expect([refocused.focalX, refocused.focalY]).toEqual([30, 20])
+  })
+
+  it('прикреплённое в ChatGPT: файл по временной ссылке', async () => {
+    const result = await tool(access, 'upload_photo', {
+      file: {
+        download_url: `${base}/photo.jpg`,
+        file_id: 'file_test',
+        file_name: 'Анна в студии.jpg',
+      },
+      alt: `Студия ${uid}`,
+      source: 'съёмка редакции',
+    })
+    expect(result.isError, result.text).toBe(false)
+    const photo = result.data.media as Photo
+    cleanup.push({ collection: 'media', id: photo.id })
+    expect(photo.source).toBe('съёмка редакции')
+    const saved = await payload.findByID({ collection: 'media', id: photo.id })
+    expect(saved.filename).toMatch(/^anna-v-studii.*\.jpg$/)
+  })
+
+  it('не фото, слишком большое, внутренние адреса - отказ без записи', async () => {
+    const before = await payload.count({ collection: 'media' })
+
+    const html = await tool(access, 'import_photo_from_url', { url: `${base}/page.html`, alt: 'x' })
+    expect(html.isError).toBe(true)
+    expect(html.text).toContain('Это не фото')
+
+    const big = await tool(access, 'import_photo_from_url', { url: `${base}/big.jpg`, alt: 'x' })
+    expect(big.isError).toBe(true)
+    expect(big.text).toContain('больше 10 МБ')
+
+    _internal_photoFetch.allowPrivate = false
+    try {
+      const local = await tool(access, 'import_photo_from_url', {
+        url: `${base}/photo.jpg`,
+        alt: 'x',
+      })
+      expect(local.isError).toBe(true)
+      expect(local.text).toContain('https://')
+      const internal = await tool(access, 'import_photo_from_url', {
+        url: 'https://127.0.0.1/photo.jpg',
+        alt: 'x',
+      })
+      expect(internal.isError).toBe(true)
+      expect(internal.text).toContain('не в интернет')
+    } finally {
+      _internal_photoFetch.allowPrivate = true
+    }
+
+    expect((await payload.count({ collection: 'media' })).totalDocs).toBe(before.totalDocs)
   })
 })
