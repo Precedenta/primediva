@@ -5,6 +5,8 @@ import { articleBlocks } from '@/blocks'
 import { slugField } from '@/fields/slug'
 import { enforceAdMarking, setPublishedAt } from '@/hooks/adMarking'
 import { AD_MARKING_SUMMARY } from '@/lib/adMarking'
+import { sanitizeCss } from '@/lib/customLayout/css'
+import { parseLayoutHtml } from '@/lib/customLayout/html'
 
 export const ARTICLE_TYPES = [
   { label: 'Главная история номера', value: 'cover_story' },
@@ -88,7 +90,13 @@ export const Articles: CollectionConfig = {
                   defaultValue: 'feature',
                   options: [...ARTICLE_TYPES],
                 },
-                { name: 'rubric', type: 'relationship', relationTo: 'rubrics', label: 'Рубрика', required: true },
+                {
+                  name: 'rubric',
+                  type: 'relationship',
+                  relationTo: 'rubrics',
+                  label: 'Рубрика',
+                  required: true,
+                },
               ],
             },
             {
@@ -99,7 +107,9 @@ export const Articles: CollectionConfig = {
                   type: 'relationship',
                   relationTo: 'issues',
                   label: 'Номер журнала',
-                  admin: { description: 'Необязательно: злободневные материалы выходят вне номеров.' },
+                  admin: {
+                    description: 'Необязательно: злободневные материалы выходят вне номеров.',
+                  },
                 },
                 {
                   name: 'issueOrder',
@@ -119,7 +129,13 @@ export const Articles: CollectionConfig = {
               hasMany: true,
               label: 'Героини и герои',
             },
-            { name: 'brands', type: 'relationship', relationTo: 'brands', hasMany: true, label: 'Бренды' },
+            {
+              name: 'brands',
+              type: 'relationship',
+              relationTo: 'brands',
+              hasMany: true,
+              label: 'Бренды',
+            },
             {
               name: 'socialImage',
               type: 'upload',
@@ -142,9 +158,72 @@ export const Articles: CollectionConfig = {
                 {
                   type: 'row',
                   fields: [
-                    { name: 'role', type: 'text', label: 'Роль', required: true, admin: { placeholder: 'Фото' } },
+                    {
+                      name: 'role',
+                      type: 'text',
+                      label: 'Роль',
+                      required: true,
+                      admin: { placeholder: 'Фото' },
+                    },
                     { name: 'name', type: 'text', label: 'Имя', required: true },
                   ],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          label: 'Своя вёрстка',
+          description:
+            'Вёрстку пишет агент из чата (HTML и CSS). Тексты редакции ставятся метками <pd-block> и выводятся как есть. ' +
+            'JavaScript и внешние адреса не допускаются - сайт их отбрасывает.',
+          fields: [
+            {
+              name: 'layoutMode',
+              type: 'select',
+              label: 'Как показывать материал',
+              defaultValue: 'standard',
+              options: [
+                { label: 'Обычное оформление сайта', value: 'standard' },
+                { label: 'Своя вёрстка', value: 'custom' },
+              ],
+            },
+            {
+              name: 'customLayout',
+              type: 'group',
+              label: 'Своя вёрстка',
+              admin: { condition: (data) => data?.layoutMode === 'custom' },
+              fields: [
+                {
+                  name: 'html',
+                  type: 'code',
+                  label: 'HTML',
+                  admin: { language: 'html' },
+                  validate: (
+                    value: string | null | undefined,
+                    { data }: { data: Partial<{ layoutMode: string }> },
+                  ) => {
+                    if (data?.layoutMode !== 'custom') return true
+                    if (!value?.trim()) return 'Для своей вёрстки нужен HTML.'
+                    const { problems } = parseLayoutHtml(value)
+                    return problems.length
+                      ? `Вёрстка не прошла проверку: ${problems.join('; ')}`
+                      : true
+                  },
+                },
+                {
+                  name: 'css',
+                  type: 'code',
+                  label: 'CSS',
+                  admin: { language: 'css' },
+                  validate: (
+                    value: string | null | undefined,
+                    { data }: { data: Partial<{ layoutMode: string }> },
+                  ) => {
+                    if (data?.layoutMode !== 'custom') return true
+                    const { problems } = sanitizeCss(value)
+                    return problems.length ? `CSS не прошёл проверку: ${problems.join('; ')}` : true
+                  },
                 },
               ],
             },

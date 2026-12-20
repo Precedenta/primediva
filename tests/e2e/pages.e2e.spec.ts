@@ -19,6 +19,7 @@ const PAGES: { name: string; path: string; status?: number }[] = [
   { name: '12-page', path: `/${S.page}` },
   { name: '13-not-found', path: '/takoy-stranitsy-net', status: 404 },
   { name: '14-admin-login', path: '/admin/login' },
+  { name: '19-custom-layout', path: `/${S.rubrics.style}/${S.articles.customLayout}` },
 ]
 
 // Картинки ниже первого экрана грузятся при прокрутке - прокручиваем

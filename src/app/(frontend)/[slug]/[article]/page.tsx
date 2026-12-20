@@ -5,13 +5,24 @@ import type { ReactNode } from 'react'
 
 import { CardRow } from '@/components/ArticleCard'
 import { Blocks } from '@/components/Blocks'
+import { CustomLayout } from '@/components/CustomLayout'
 import { Frame } from '@/components/Frame'
 import { SplitWords } from '@/components/fx/SplitWords'
 import { MediaImage } from '@/components/MediaImage'
 import { Container, SectionHead } from '@/components/Section'
 import { adDisclosureLine, isAdvertisement } from '@/lib/adMarking'
 import { delay } from '@/lib/cx'
-import { articleHref, asDoc, asMedia, getArticleBySlug, getArticles, isPreview } from '@/lib/data'
+import { sanitizeCss } from '@/lib/customLayout/css'
+import { parseLayoutHtml } from '@/lib/customLayout/html'
+import {
+  articleHref,
+  asDoc,
+  asMedia,
+  getArticleBySlug,
+  getArticles,
+  getMediaByIds,
+  isPreview,
+} from '@/lib/data'
 import { formatDate, readingMinutes, readingTimeLabel, TYPE_LABELS } from '@/lib/format'
 import type { Article, Media, Person, Rubric } from '@/payload-types'
 
@@ -247,6 +258,36 @@ export default async function ArticlePage({ params }: Props) {
       })
     : []
 
+  if (article.layoutMode === 'custom' && article.customLayout?.html?.trim()) {
+    // Своя вёрстка: всё, что не прошло проверку, просто не показывается.
+    const layout = parseLayoutHtml(article.customLayout.html)
+    const { css } = sanitizeCss(article.customLayout.css)
+    const media = await getMediaByIds(layout.mediaIds)
+    return (
+      <article>
+        {isAd ? (
+          <p className="eyebrow mx-auto flex max-w-5xl justify-center px-5 pt-6">
+            <span className="border border-ink px-2 py-1 text-ink">Реклама</span>
+          </p>
+        ) : null}
+        <CustomLayout
+          nodes={layout.nodes}
+          css={css}
+          data={{ article, rubric, minutes, media, erid: erid ?? null }}
+        />
+        {isAd && article.advertising ? (
+          <p
+            className="mx-auto mt-14 max-w-[42.5rem] border-t border-line px-5 pt-6 text-sm leading-relaxed text-muted"
+            data-testid="ad-disclosure"
+          >
+            {adDisclosureLine(article.advertising)}
+          </p>
+        ) : null}
+        <Related related={related} rubric={rubric} />
+      </article>
+    )
+  }
+
   const heroProps: HeroProps = { article, rubric, hero, minutes }
   const Hero = !hero
     ? StandardHero
@@ -310,19 +351,24 @@ export default async function ArticlePage({ params }: Props) {
         ) : null}
       </div>
 
-      {related.length ? (
-        <Container className="pt-28 lg:pt-40">
-          <aside aria-labelledby="related">
-            <SectionHead
-              id="related"
-              eyebrow={rubric?.title}
-              title="Читайте также"
-              link={rubric ? { href: `/${rubric.slug}`, label: 'Вся рубрика' } : undefined}
-            />
-            <CardRow articles={related} />
-          </aside>
-        </Container>
-      ) : null}
+      <Related related={related} rubric={rubric} />
     </article>
+  )
+}
+
+function Related({ related, rubric }: { related: Article[]; rubric: Rubric | null }) {
+  if (!related.length) return null
+  return (
+    <Container className="pt-28 lg:pt-40">
+      <aside aria-labelledby="related">
+        <SectionHead
+          id="related"
+          eyebrow={rubric?.title}
+          title="Читайте также"
+          link={rubric ? { href: `/${rubric.slug}`, label: 'Вся рубрика' } : undefined}
+        />
+        <CardRow articles={related} />
+      </aside>
+    </Container>
   )
 }

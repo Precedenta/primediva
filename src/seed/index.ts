@@ -2,6 +2,7 @@ import type { Payload } from 'payload'
 
 import { SEED_SLUGS as S } from './fixtures'
 import { LANDSCAPE, PORTRAIT, placeholderJpeg } from './images'
+import { demoLayout } from './customLayoutDemo'
 import { doc, h2, p, pWithLink } from './richtext'
 
 // Демо-данные для проверки структуры (TZ / START.md, шаг 4): один номер,
@@ -409,6 +410,64 @@ export async function seed(payload: Payload): Promise<void> {
         },
       ],
       credits: [{ role: 'Интервью', name: 'Редакция PRIME DIVA' }],
+      _status: 'published',
+    },
+  })
+
+  // Своя вёрстка: так её пишет агент из чата. Тексты - в блоках, вёрстка
+  // ставит их метками <pd-block>.
+  await payload.create({
+    collection: 'articles',
+    data: {
+      title: 'Париж в декабре',
+      subtitle: 'Пример свободной вёрстки',
+      lead: 'Город, который учит не торопиться: огни, витрины и долгие ужины.',
+      slug: S.articles.customLayout,
+      type: 'feature',
+      rubric: style.id,
+      heroImage: chefHero.id,
+      publishedAt: daysAgo(8),
+      layoutMode: 'custom',
+      content: [
+        {
+          blockType: 'text',
+          body: doc(
+            p(
+              'В декабре Париж становится тише, чем кажется по открыткам. Витрины на бульварах загораются к четырём часам, а кафе наполняются теми, кто никуда не спешит.',
+            ),
+            p('Это демо-текст: он показывает, как вёрстка ставит блоки редакции на свои места.'),
+          ),
+        },
+        {
+          blockType: 'text',
+          body: doc(
+            p(
+              'Фото слева остаётся на месте, пока читается этот текст: так в журнале оформляют длинные разговоры и репортажи.',
+            ),
+            p(
+              'Сайт сам подставляет текст блока - вёрстка меняет только оформление, но не слова редакции.',
+            ),
+          ),
+        },
+        { blockType: 'quote', text: 'Париж учит не торопиться.', author: 'Героиня демо-материала' },
+        {
+          blockType: 'text',
+          body: doc(
+            p(
+              'Лента образов выше прокручивается вбок - на телефоне пальцем, на компьютере колесом.',
+            ),
+          ),
+        },
+      ],
+      customLayout: demoLayout({
+        cover: chefHero.id,
+        side: gallery1.id,
+        strip: [gallery2.id, styleHero.id, gallery1.id, annaHero.id],
+      }),
+      credits: [
+        { role: 'Текст', name: 'Редакция PRIME DIVA' },
+        { role: 'Фото', name: 'Демо-фото' },
+      ],
       _status: 'published',
     },
   })
