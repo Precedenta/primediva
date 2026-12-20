@@ -160,6 +160,20 @@ export const getPageBySlug = cache(async (slug: string): Promise<Page | null> =>
   return (await findBySlug('pages', slug, 1)) as Page | null
 })
 
+// Фото из медиатеки по списку id (для своей вёрстки материала).
+export async function getMediaByIds(ids: number[]): Promise<Map<number, Media>> {
+  const unique = [...new Set(ids)].slice(0, 200)
+  if (!unique.length) return new Map()
+  const payload = await getPayloadClient()
+  const { docs } = await payload.find({
+    collection: 'media',
+    where: { id: { in: unique } },
+    limit: unique.length,
+    depth: 0,
+  })
+  return new Map(docs.map((doc) => [doc.id, doc]))
+}
+
 export const getPersonBySlug = cache(async (slug: string): Promise<Person | null> => {
   const payload = await getPayloadClient()
   const { docs } = await payload.find({

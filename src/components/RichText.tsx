@@ -58,15 +58,17 @@ type Props = {
   data: SerializedEditorState | null | undefined
   className?: string
   erid?: string | null
+  // без оформления сайта (класса rich-text) - для своей вёрстки
+  bare?: boolean
 }
 
-export function RichText({ data, className, erid }: Props) {
+export function RichText({ data, className, erid, bare }: Props) {
   if (!data) return null
   return (
     <LexicalRichText
       data={data}
       converters={makeConverters(erid)}
-      className={['rich-text', className].filter(Boolean).join(' ')}
+      className={[bare ? null : 'rich-text', className].filter(Boolean).join(' ')}
       disableContainer={false}
     />
   )

@@ -11,5 +11,7 @@ export const SEED_SLUGS = {
     partner: 'zima-v-gorode-kapsulnyy-garderob',
     topical: 'chto-obsuzhdayut-etoy-zimoy',
     chef: 'ilya-gromov-restoran-v-parizhe',
+    // своя вёрстка (HTML и CSS, как её пишет агент из чата)
+    customLayout: 'parizh-v-dekabre',
   },
 } as const

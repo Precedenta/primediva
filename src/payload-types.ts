@@ -286,6 +286,11 @@ export interface Article {
         id?: string | null;
       }[]
     | null;
+  layoutMode?: ('standard' | 'custom') | null;
+  customLayout?: {
+    html?: string | null;
+    css?: string | null;
+  };
   /**
    * Рекламный материал нельзя опубликовать без маркировки: укажите рекламодателя, ИНН и erid. Черновик сохранить можно.
    */
@@ -955,6 +960,13 @@ export interface ArticlesSelect<T extends boolean = true> {
         role?: T;
         name?: T;
         id?: T;
+      };
+  layoutMode?: T;
+  customLayout?:
+    | T
+    | {
+        html?: T;
+        css?: T;
       };
   advertising?:
     | T

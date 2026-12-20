@@ -7,7 +7,9 @@ import { useEffect, useRef } from 'react'
 // - появление блоков при прокрутке ([data-reveal] -> класс is-in);
 // - положение мыши в CSS-переменных --mx/--my для параллакса ([data-depth]);
 // - наклон карточек к курсору ([data-tilt]) и «магнитные» кнопки ([data-magnetic]);
-// - курсор-кольцо с подписью ([data-cursor="Читать"]).
+// - курсор-кольцо с подписью ([data-cursor="Читать"]);
+// - прогресс прокрутки: --progress у [data-scroll] (0..1) и --page-progress
+//   у <html> - на них своя вёрстка материалов строит параллакс и индикаторы.
 // Если в системе включено «уменьшить движение» или нет мыши - только
 // появление блоков, без анимации.
 
@@ -36,6 +38,36 @@ function useReveal(pathname: string) {
     window.addEventListener('resize', schedule)
     return () => {
       observer.disconnect()
+      window.removeEventListener('scroll', schedule)
+      window.removeEventListener('resize', schedule)
+      if (frame) window.cancelAnimationFrame(frame)
+    }
+  }, [pathname])
+}
+
+function useScrollProgress(pathname: string) {
+  useEffect(() => {
+    const root = document.documentElement
+    let frame = 0
+    const update = () => {
+      frame = 0
+      const max = root.scrollHeight - window.innerHeight
+      root.style.setProperty('--page-progress', (max > 0 ? window.scrollY / max : 0).toFixed(4))
+      const height = window.innerHeight
+      document.querySelectorAll<HTMLElement>('[data-scroll]').forEach((el) => {
+        const r = el.getBoundingClientRect()
+        // 0 - верх элемента у нижнего края окна, 1 - низ элемента у верхнего
+        const progress = Math.min(1, Math.max(0, (height - r.top) / (height + r.height)))
+        el.style.setProperty('--progress', progress.toFixed(4))
+      })
+    }
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(update)
+    }
+    schedule()
+    window.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('resize', schedule)
+    return () => {
       window.removeEventListener('scroll', schedule)
       window.removeEventListener('resize', schedule)
       if (frame) window.cancelAnimationFrame(frame)
@@ -144,6 +176,7 @@ export function MotionLayer() {
   const pathname = usePathname()
   const cursorRef = useRef<HTMLDivElement>(null)
   useReveal(pathname)
+  useScrollProgress(pathname)
   usePointerEffects(cursorRef)
 
   return (
