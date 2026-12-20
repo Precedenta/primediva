@@ -385,9 +385,11 @@ describe('инструменты от имени сотрудника', () => {
         'create_article',
         'get_article',
         'get_issue',
+        'get_layout',
         'get_page',
         'get_preview_link',
         'import_photo_from_url',
+        'layout_guide',
         'list_articles',
         'list_items',
         'list_scheduled',
@@ -402,6 +404,7 @@ describe('инструменты от имени сотрудника', () => {
         'save_person',
         'save_rubric',
         'schedule_publish',
+        'set_layout',
         'set_photo_focus',
         'site_overview',
         'unpublish',
@@ -849,5 +852,75 @@ describe('версии и отложенная публикация', () => {
     const refused = await tool(access, 'schedule_publish', { collection: 'articles', id: adId, at })
     expect(refused.isError).toBe(true)
     expect(refused.text).toContain('erid')
+  })
+})
+
+describe('своя вёрстка из чата', () => {
+  it('справочник, ошибки не сохраняются, верная вёрстка - черновиком', async () => {
+    const guide = await tool(access, 'layout_guide')
+    expect(guide.isError, guide.text).toBe(false)
+    expect(guide.text).toContain('pd-block')
+
+    const created = await tool(access, 'create_article', {
+      title: `Вёрстка ${uid}`,
+      rubric: rubric.id,
+      hero_image: mediaId,
+      content: [
+        { type: 'text', markdown: 'Первый абзац редакции.' },
+        { type: 'quote', text: 'Цитата героини' },
+      ],
+    })
+    expect(created.isError, created.text).toBe(false)
+    const id = (created.data.article as { id: number }).id
+    cleanup.push({ collection: 'articles', id })
+
+    const opened = await tool(access, 'get_layout', { id })
+    expect(opened.isError, opened.text).toBe(false)
+    expect(opened.data.mode).toBe('standard')
+    expect(opened.data.blocks).toMatchObject([
+      { n: 1, type: 'text', starts_with: 'Первый абзац редакции.' },
+      { n: 2, type: 'quote', starts_with: 'Цитата героини' },
+    ])
+
+    const bad = await tool(access, 'set_layout', {
+      id,
+      html: '<section onclick="x()"><script>alert(1)</script><pd-block n="5"></pd-block><pd-media id="999999"></pd-media></section>',
+      css: '@import url(https://evil.example/x.css); .a { color: red }',
+    })
+    expect(bad.isError).toBe(true)
+    expect(bad.text).toContain('Не сохранено')
+    expect(bad.text).toContain('pd-block n="5"')
+    expect(bad.text).toContain('pd-media id="999999"')
+    const untouched = await payload.findByID({ collection: 'articles', id, draft: true })
+    expect(untouched.layoutMode ?? 'standard').toBe('standard')
+    expect(untouched.customLayout?.html ?? '').toBe('')
+
+    const good = await tool(access, 'set_layout', {
+      id,
+      html: `<section class="cover" data-reveal><pd-title></pd-title><pd-media id="${mediaId}" size="large"></pd-media><pd-block n="1"></pd-block></section>`,
+      css: '.cover { display: grid; gap: 2rem } body { background: #2a0a14 }',
+    })
+    expect(good.isError, good.text).toBe(false)
+    expect(good.data.placed_blocks).toEqual([1])
+    expect((good.data.warnings as string[]).join('\n')).toContain('Блоки 2')
+    expect(good.data.share_link).toContain('/preview/share?t=')
+
+    const saved = await payload.findByID({ collection: 'articles', id, draft: true })
+    expect(saved.layoutMode).toBe('custom')
+    expect(saved._status).toBe('draft')
+    expect(saved.customLayout?.html).toContain('<pd-block n="1">')
+
+    const check = await tool(access, 'check_draft', { collection: 'articles', id })
+    expect(check.isError, check.text).toBe(false)
+    const warnings = check.data.warnings as { where: string; message: string }[]
+    expect(warnings.some((w) => w.where === 'своя вёрстка' && w.message.includes('Блоки 2'))).toBe(
+      true,
+    )
+
+    const standard = await tool(access, 'set_layout', { id, mode: 'standard' })
+    expect(standard.isError, standard.text).toBe(false)
+    const back = await payload.findByID({ collection: 'articles', id, draft: true })
+    expect(back.layoutMode).toBe('standard')
+    expect(back.customLayout?.html).toContain('<pd-block n="1">')
   })
 })

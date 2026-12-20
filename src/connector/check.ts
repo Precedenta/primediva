@@ -7,6 +7,7 @@ import path from 'node:path'
 
 import { MEDIA_DIR } from '@/collections/Media'
 import { getAdMarkingErrors } from '@/lib/adMarking'
+import { layoutReport } from '@/lib/customLayout/report'
 import { parseVideoUrl } from '@/lib/video'
 import type { Article, Issue, Media, Page } from '@/payload-types'
 
@@ -230,8 +231,23 @@ async function checkBlocks(
 
 const emptyReport = (): CheckReport => ({ errors: [], warnings: [], links_checked: 0 })
 
-export async function checkArticle(article: Article): Promise<CheckReport> {
+export async function checkArticle(
+  article: Article,
+  // какие из фото <pd-media id> вёрстки есть в медиатеке
+  findMedia: (html: string) => Promise<Set<number>> = async () => new Set(),
+): Promise<CheckReport> {
   const report = emptyReport()
+  if (article.layoutMode === 'custom') {
+    const html = article.customLayout?.html ?? ''
+    const layout = layoutReport(
+      html,
+      article.customLayout?.css,
+      article.content ?? [],
+      await findMedia(html),
+    )
+    for (const message of layout.errors) report.errors.push({ where: 'своя вёрстка', message })
+    for (const message of layout.warnings) report.warnings.push({ where: 'своя вёрстка', message })
+  }
   for (const error of getAdMarkingErrors(article))
     report.errors.push({ where: error.path, message: error.message })
   if (!article.rubric)

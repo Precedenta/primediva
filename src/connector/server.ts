@@ -13,6 +13,7 @@ import { run, type ToolContext } from './refs'
 import { ARTICLE_BLOCKS, registerArticleTools } from './tools/articles'
 import { registerDirectoryTools } from './tools/directory'
 import { registerIssueAndPageTools } from './tools/issues'
+import { registerLayoutTools } from './tools/layout'
 import { registerLifecycleTools } from './tools/lifecycle'
 import { registerMediaTools } from './tools/media'
 import { registerVersionTools } from './tools/versions'
@@ -94,5 +95,6 @@ export function createMcpServer(payload: Payload, user: ConnectorUser) {
   registerMediaTools(server, ctx)
   registerLifecycleTools(server, ctx)
   registerVersionTools(server, ctx)
+  registerLayoutTools(server, ctx)
   return server
 }
