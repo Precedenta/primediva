@@ -1,5 +1,5 @@
 // История версий и отложенная публикация.
-// Восстановление версии всегда даёт черновик: на сайт оно попадает только
+// Возврат версии - это сохранение её данных новым черновиком: на сайт оно попадает только
 // после publish. Отложенная публикация - задача Payload (schedulePublish),
 // её выполняет сайт раз в минуту от имени того же сотрудника; правило
 // маркировки рекламы действует и для неё.
@@ -111,7 +111,7 @@ export function registerVersionTools(server: McpServer, ctx: ToolContext) {
     {
       title: 'Вернуть версию',
       description:
-        'Вернуть прежнюю версию из list_versions. Она становится последним черновиком; на сайте ничего не ' +
+        'Вернуть прежнюю версию из list_versions: она сохраняется как новый черновик; на сайте ничего не ' +
         'меняется, пока её не опубликуют (publish). Только по прямой просьбе редакции.',
       inputSchema: {
         collection: z.enum(DRAFT_COLLECTIONS),
@@ -121,11 +121,21 @@ export function registerVersionTools(server: McpServer, ctx: ToolContext) {
     },
     ({ collection, version_id }) =>
       run(async () => {
-        const id = String(version_id)
-        const version = await ctx.payload.findVersionByID({ collection, id, depth: 0, ...asUser })
-        const doc = (await ctx.payload.restoreVersion({
+        const version = await ctx.payload.findVersionByID({
           collection,
-          id,
+          id: String(version_id),
+          depth: 0,
+          ...asUser,
+        })
+        const rawParent = version.parent as number | { id: number }
+        const parent = typeof rawParent === 'object' ? rawParent.id : rawParent
+        // Прежняя версия сохраняется обычной правкой черновика - тем же путём,
+        // что и правки из чата (проверки и хуки те же). Опубликованное не
+        // меняется.
+        const doc = (await ctx.payload.update({
+          collection,
+          id: parent,
+          data: restorable(version.version as unknown as Record<string, unknown>) as never,
           draft: true,
           depth: 0,
           ...asUser,
@@ -301,6 +311,13 @@ export function registerVersionTools(server: McpServer, ctx: ToolContext) {
         }
       }),
   )
+}
+
+// Данные версии без служебных полей: id, даты, статус и корзина задаются
+// заново при сохранении.
+export function restorable(version: Record<string, unknown>) {
+  const { id: _id, createdAt: _c, updatedAt: _u, _status: _s, deletedAt: _d, ...data } = version
+  return data
 }
 
 // Будущие задачи публикации (для документа или все).

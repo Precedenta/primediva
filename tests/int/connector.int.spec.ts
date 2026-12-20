@@ -781,14 +781,13 @@ describe('версии и отложенная публикация', () => {
     expect(published.isError, published.text).toBe(false)
     const updated = await tool(access, 'update_article', { id, title: `Версия два ${uid}` })
     expect(updated.isError, updated.text).toBe(false)
+    expect((await tool(access, 'publish', { collection: 'articles', id })).isError).toBe(false)
 
     const list = await tool(access, 'list_versions', { collection: 'articles', id })
     expect(list.isError, list.text).toBe(false)
     const versions = list.data.versions as { version_id: string; title: string; status: string }[]
-    expect(versions[0].title).toBe(`Версия два ${uid}`)
-    const first = versions.find(
-      (v) => v.title === `Версия один ${uid}` && v.status === 'опубликована',
-    )
+    expect(versions[0]).toMatchObject({ title: `Версия два ${uid}`, status: 'опубликована' })
+    const first = versions.find((v) => v.title === `Версия один ${uid}`)
     expect(first).toBeTruthy()
 
     const restored = await tool(access, 'restore_version', {
@@ -799,8 +798,9 @@ describe('версии и отложенная публикация', () => {
     const latest = await payload.findByID({ collection: 'articles', id, draft: true })
     expect(latest.title).toBe(`Версия один ${uid}`)
     expect(latest._status).toBe('draft')
-    // на сайте - опубликованная версия, она не менялась
+    // на сайте - по-прежнему опубликованная вторая версия
     const live = await payload.findByID({ collection: 'articles', id, draft: false })
+    expect(live.title).toBe(`Версия два ${uid}`)
     expect(live._status).toBe('published')
   })
 
