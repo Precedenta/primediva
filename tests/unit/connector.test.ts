@@ -8,6 +8,7 @@ import { downloadPhoto, inspectPhoto, isPublicAddress, photoFileName } from '@/c
 import { safePath } from '@/connector/preview'
 import { createShareToken, readShareToken } from '@/connector/share'
 import { richTextIsEmpty, richTextLinks } from '@/connector/check'
+import { parseMoscowTime } from '@/connector/tools/versions'
 import { rateLimited, resetRateLimits } from '@/connector/rateLimit'
 import { RESERVED_SLUGS } from '@/lib/slugify'
 
@@ -268,5 +269,23 @@ describe('проверка черновика: текст редактора', (
       },
     ])
     expect(richTextLinks(value)).toEqual(['https://a.ru/x', 'https://b.ru'])
+  })
+})
+
+describe('время для расписания', () => {
+  const now = Date.parse('2026-12-20T09:00:00Z')
+
+  it('без пояса - по Москве', () => {
+    expect(parseMoscowTime('2026-12-24T10:00', now).toISOString()).toBe('2026-12-24T07:00:00.000Z')
+    expect(parseMoscowTime('2026-12-24 10:00', now).toISOString()).toBe('2026-12-24T07:00:00.000Z')
+    expect(parseMoscowTime('2026-12-24T10:00:00+05:00', now).toISOString()).toBe(
+      '2026-12-24T05:00:00.000Z',
+    )
+  })
+
+  it('прошлое, через год и мусор - нельзя', () => {
+    expect(() => parseMoscowTime('2026-12-20T11:00', now)).toThrow('прошло')
+    expect(() => parseMoscowTime('2028-01-01T10:00', now)).toThrow('год')
+    expect(() => parseMoscowTime('завтра в 10', now)).toThrow('Не понял')
   })
 })
