@@ -1,7 +1,7 @@
 // Коннектор для чатов: проверки без базы.
 import { describe, expect, it } from 'vitest'
 
-import { isAllowedRedirectUri } from '@/connector/config'
+import { grantedScope, isAllowedRedirectUri } from '@/connector/config'
 import { randomToken, sha256, verifyPkce, verifySecret } from '@/connector/crypto'
 import { readClientCredentials, withParams } from '@/connector/oauth'
 import { safePath } from '@/connector/preview'
@@ -21,6 +21,20 @@ describe('PKCE (RFC 7636)', () => {
     expect(verifyPkce(`${verifier.slice(0, -1)}A`, challenge)).toBe(false)
     expect(verifyPkce('short', challenge)).toBe(false)
     expect(verifyPkce(`${verifier} `, challenge)).toBe(false)
+  })
+})
+
+describe('права подключения (scope)', () => {
+  it('всегда content; offline_access - если чат просил', () => {
+    expect(grantedScope(null)).toBe('content')
+    expect(grantedScope('content')).toBe('content')
+    expect(grantedScope('content offline_access')).toBe('content offline_access')
+    expect(grantedScope('offline_access')).toBe('content offline_access')
+  })
+
+  it('чужие права не выдаются', () => {
+    expect(grantedScope('admin users:write')).toBe('content')
+    expect(grantedScope('offline_access admin')).toBe('content offline_access')
   })
 })
 

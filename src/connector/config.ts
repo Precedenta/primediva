@@ -10,6 +10,18 @@ export function siteOrigin(): string {
 export const mcpResource = () => `${siteOrigin()}/mcp`
 
 export const SCOPE = 'content'
+// Чат просит offline_access, чтобы получать ключ обновления: ChatGPT без
+// этой строки в описании может «терять» подключение через час. Ключ
+// обновления выдаётся всегда; offline_access лишь отражается в ответе.
+export const OFFLINE_SCOPE = 'offline_access'
+export const SCOPES_SUPPORTED = [SCOPE, OFFLINE_SCOPE]
+
+// Какие права записать в подключение: всегда content, плюс offline_access,
+// если чат его просил. Прочие запрошенные права не выдаются.
+export function grantedScope(requested: string | null | undefined): string {
+  const asked = (requested ?? '').split(/\s+/)
+  return asked.includes(OFFLINE_SCOPE) ? `${SCOPE} ${OFFLINE_SCOPE}` : SCOPE
+}
 
 export const TTL = {
   // код входа живёт 10 минут и годится один раз

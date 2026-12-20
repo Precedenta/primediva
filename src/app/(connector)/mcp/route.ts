@@ -61,7 +61,7 @@ async function handle(request: Request) {
       authInfo: {
         token: match[1],
         clientId: String(auth.session.client ?? ''),
-        scopes: [auth.session.scope || SCOPE],
+        scopes: (auth.session.scope || SCOPE).split(' '),
         resource: new URL(mcpResource()),
         extra: { userId: auth.user.id },
       },

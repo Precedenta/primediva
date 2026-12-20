@@ -174,6 +174,9 @@ describe('описание коннектора для чатов', () => {
     expect(server.issuer).toBe(siteOrigin())
     expect(server.code_challenge_methods_supported).toEqual(['S256'])
     expect(server.registration_endpoint).toBe(`${siteOrigin()}/oauth/register`)
+    // ChatGPT просит offline_access, чтобы не терять подключение через час
+    expect(resource.scopes_supported).toEqual(['content', 'offline_access'])
+    expect(server.scopes_supported).toEqual(['content', 'offline_access'])
   })
 
   it('без ключа - 401 с адресом описания', async () => {
