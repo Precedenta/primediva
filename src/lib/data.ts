@@ -1,10 +1,16 @@
 // Данные для страниц сайта. Посетителям - только опубликованное.
-// Черновики видны лишь сотрудникам в режиме предпросмотра (/preview).
+// Черновики видны лишь в режиме предпросмотра (/preview, /preview/share).
 import configPromise from '@payload-config'
-import { draftMode, headers } from 'next/headers'
+import { cookies, draftMode, headers } from 'next/headers'
 import { getPayload, type Where } from 'payload'
 import { cache } from 'react'
 
+import {
+  readShareToken,
+  SHARE_COOKIE,
+  type ShareCollection,
+  type ShareGrant,
+} from '@/connector/share'
 import type { Article, Issue, Media, Page, Person, Rubric } from '@/payload-types'
 
 export const getPayloadClient = () => getPayload({ config: configPromise })
@@ -12,20 +18,58 @@ export const getPayloadClient = () => getPayload({ config: configPromise })
 const published: Where = { _status: { equals: 'published' } }
 const and = (...conditions: Where[]): Where => ({ and: conditions })
 
-// Предпросмотр включён (подписанная кука Next.js) и сотрудник вошёл в админку.
-export const isPreview = cache(async (): Promise<boolean> => {
-  if (!(await draftMode()).isEnabled) return false
+// Кто смотрит черновики (режим черновиков Next.js включён подписанной
+// кукой): сотрудник, вошедший в админку, - любые; гость со ссылкой на
+// 24 часа (src/connector/share.ts) - только тот документ, на который она
+// выдана. Остальным - только опубликованное.
+export type PreviewState = { staff: boolean; share: ShareGrant | null }
+
+export const getPreviewState = cache(async (): Promise<PreviewState> => {
+  if (!(await draftMode()).isEnabled) return { staff: false, share: null }
   const payload = await getPayloadClient()
   const { user } = await payload.auth({ headers: await headers() })
-  return Boolean(user)
+  if (user) return { staff: true, share: null }
+  const share = readShareToken((await cookies()).get(SHARE_COOKIE)?.value)
+  if (!share) return { staff: false, share: null }
+  // сотрудника, выдавшего ссылку, удалили - ссылка больше не действует
+  const issuer = await payload.findByID({
+    collection: 'users',
+    id: share.user,
+    depth: 0,
+    disableErrors: true,
+  })
+  return { staff: false, share: issuer ? share : null }
 })
 
-// Условие для одного документа по адресу: в предпросмотре - последняя
-// версия, включая черновик.
-async function bySlug(slug: string) {
-  const preview = await isPreview()
+export const isPreview = cache(async (): Promise<boolean> => {
+  const { staff, share } = await getPreviewState()
+  return staff || Boolean(share)
+})
+
+// Один документ по адресу. Сотруднику в предпросмотре - последняя версия,
+// включая черновик; гостю со ссылкой - черновик только «своего» документа.
+async function findBySlug(collection: ShareCollection, slug: string, depth: number) {
+  const payload = await getPayloadClient()
+  const { staff, share } = await getPreviewState()
   const where: Where = { slug: { equals: slug } }
-  return { where: preview ? where : and(published, where), draft: preview }
+  if (share?.collection === collection) {
+    const { docs } = await payload.find({
+      collection,
+      where: and(where, { id: { equals: share.id } }),
+      draft: true,
+      limit: 1,
+      depth,
+    })
+    if (docs[0]) return docs[0]
+  }
+  const { docs } = await payload.find({
+    collection,
+    where: staff ? where : and(published, where),
+    draft: staff,
+    limit: 1,
+    depth,
+  })
+  return docs[0] ?? null
 }
 
 export const getSiteChrome = cache(async () => {
@@ -41,7 +85,12 @@ export const getSiteChrome = cache(async () => {
 
 export const getRubrics = cache(async (): Promise<Rubric[]> => {
   const payload = await getPayloadClient()
-  const { docs } = await payload.find({ collection: 'rubrics', sort: 'order', limit: 100, depth: 0 })
+  const { docs } = await payload.find({
+    collection: 'rubrics',
+    sort: 'order',
+    limit: 100,
+    depth: 0,
+  })
   return docs
 })
 
@@ -56,7 +105,10 @@ export const getRubricBySlug = cache(async (slug: string): Promise<Rubric | null
   return docs[0] ?? null
 })
 
-export async function getIssues({ limit = 24, excludeId }: { limit?: number; excludeId?: number } = {}) {
+export async function getIssues({
+  limit = 24,
+  excludeId,
+}: { limit?: number; excludeId?: number } = {}) {
   const payload = await getPayloadClient()
   const where = excludeId ? and(published, { id: { not_equals: excludeId } }) : published
   const { docs } = await payload.find({
@@ -76,14 +128,7 @@ export async function getCurrentIssue(): Promise<Issue | null> {
 }
 
 export const getIssueBySlug = cache(async (slug: string): Promise<Issue | null> => {
-  const payload = await getPayloadClient()
-  const { docs } = await payload.find({
-    collection: 'issues',
-    ...(await bySlug(slug)),
-    limit: 1,
-    depth: 1,
-  })
-  return docs[0] ?? null
+  return (await findBySlug('issues', slug, 1)) as Issue | null
 })
 
 export async function getArticles({
@@ -108,25 +153,11 @@ export async function getArticles({
 }
 
 export const getArticleBySlug = cache(async (slug: string): Promise<Article | null> => {
-  const payload = await getPayloadClient()
-  const { docs } = await payload.find({
-    collection: 'articles',
-    ...(await bySlug(slug)),
-    limit: 1,
-    depth: 2,
-  })
-  return docs[0] ?? null
+  return (await findBySlug('articles', slug, 2)) as Article | null
 })
 
 export const getPageBySlug = cache(async (slug: string): Promise<Page | null> => {
-  const payload = await getPayloadClient()
-  const { docs } = await payload.find({
-    collection: 'pages',
-    ...(await bySlug(slug)),
-    limit: 1,
-    depth: 1,
-  })
-  return docs[0] ?? null
+  return (await findBySlug('pages', slug, 1)) as Page | null
 })
 
 export const getPersonBySlug = cache(async (slug: string): Promise<Person | null> => {
@@ -162,5 +193,7 @@ export const asMedia = (value: number | Media | null | undefined) => asDoc<Media
 
 export function articleHref(article: Pick<Article, 'slug' | 'rubric'>): string {
   const rubric = asDoc<Rubric>(article.rubric)
-  return rubric ? `/${rubric.slug}/${article.slug}` : `/search?q=${encodeURIComponent(article.slug)}`
+  return rubric
+    ? `/${rubric.slug}/${article.slug}`
+    : `/search?q=${encodeURIComponent(article.slug)}`
 }

@@ -4,8 +4,10 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 
+import { formatDateTime } from '@/lib/format'
 import type { Article, Issue, Page } from '@/payload-types'
 
+import { checkArticle, checkIssue, checkPage, type CheckReport } from '../check'
 import {
   COLLECTION_LABELS,
   CONTENT_COLLECTIONS,
@@ -16,11 +18,13 @@ import {
   run,
   type ToolContext,
 } from '../refs'
+import { createShareToken, shareUrl } from '../share'
 import { articlePath } from './articles'
 
 const ref = z.union([z.number().int().positive(), z.string().min(1)])
 
-function pathOf(collection: DraftCollection, doc: Article | Issue | Page): string | null {
+// Адрес документа на сайте (у материала без рубрики адреса нет).
+export function pathOf(collection: DraftCollection, doc: Article | Issue | Page): string | null {
   if (collection === 'articles') return articlePath(doc as Article)
   if (collection === 'issues') return `/issues/${doc.slug}`
   return `/${doc.slug}`
@@ -155,27 +159,90 @@ export function registerLifecycleTools(server: McpServer, ctx: ToolContext) {
     {
       title: 'Ссылка на предпросмотр',
       description:
-        'Ссылка, по которой сотрудник увидит черновик таким, каким он будет на сайте. Открывается в браузере, ' +
-        'где выполнен вход в админку сайта; посетителям черновик не виден.',
+        'Две ссылки на черновик - таким, каким он будет на сайте. preview открывается у сотрудника, вошедшего в ' +
+        'админку. share_link открывается без входа, с телефона, 24 часа, и показывает только этот черновик: ' +
+        'её можно переслать редакции. Кто получит share_link, увидит черновик - не публикуй её и не отправляй ' +
+        'посторонним. Посетителям сайта черновик не виден.',
       inputSchema: { collection: z.enum(DRAFT_COLLECTIONS), id: ref },
       annotations: { readOnlyHint: true },
     },
+    ({ collection, id }) => run(async () => previewLinks(ctx, collection, id)),
+  )
+
+  server.registerTool(
+    'check_draft',
+    {
+      title: 'Проверить черновик',
+      description:
+        'Проверить материал, номер или страницу перед публикацией: маркировка рекламы, рубрика, фото (alt, файл ' +
+        'на сервере, размер главного фото), пустые блоки, ссылки на видео, внешние ссылки (открываются ли). ' +
+        'errors - что помешает публикации или сломает страницу, warnings - замечания на усмотрение редакции. ' +
+        'Ничего не меняет. Тексты не оценивает - опечатки и факты проверяй сам и сообщай редакции.',
+      inputSchema: { collection: z.enum(DRAFT_COLLECTIONS), id: ref },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
     ({ collection, id }) =>
       run(async () => {
+        const docId = await resolveId(ctx, collection, id)
+        const asUser = { user: ctx.user, overrideAccess: false } as const
         const doc = (await ctx.payload.findByID({
           collection,
-          id: await resolveId(ctx, collection, id),
+          id: docId,
           draft: true,
           depth: 1,
-          user: ctx.user,
-          overrideAccess: false,
+          ...asUser,
         })) as Article | Issue | Page
-        const path = pathOf(collection, doc)
-        if (!path)
-          throw new Error(
-            'У материала нет рубрики - сначала укажите её (update_article, поле rubric).',
-          )
-        return { preview: previewUrl(ctx, path) }
+        let report: CheckReport
+        if (collection === 'articles') report = await checkArticle(doc as Article)
+        else if (collection === 'pages') report = await checkPage(doc as Page)
+        else {
+          const inIssue = { issue: { equals: docId } }
+          const [total, published] = await Promise.all([
+            ctx.payload.count({ collection: 'articles', where: inIssue, ...asUser }),
+            ctx.payload.count({
+              collection: 'articles',
+              where: { and: [inIssue, { _status: { equals: 'published' } }] },
+              ...asUser,
+            }),
+          ])
+          report = await checkIssue(doc as Issue, {
+            total: total.totalDocs,
+            published: published.totalDocs,
+          })
+        }
+        const links = pathOf(collection, doc) ? await previewLinks(ctx, collection, docId) : null
+        return {
+          title: titleOf(doc),
+          ready_to_publish: report.errors.length === 0,
+          summary:
+            report.errors.length === 0 && report.warnings.length === 0
+              ? 'Замечаний нет.'
+              : `Ошибок: ${report.errors.length}, замечаний: ${report.warnings.length}.`,
+          ...report,
+          ...links,
+        }
       }),
   )
+}
+
+// Ссылки на предпросмотр: для вошедших сотрудников и на 24 часа без входа.
+async function previewLinks(ctx: ToolContext, collection: DraftCollection, id: number | string) {
+  const docId = await resolveId(ctx, collection, id)
+  const doc = (await ctx.payload.findByID({
+    collection,
+    id: docId,
+    draft: true,
+    depth: 1,
+    user: ctx.user,
+    overrideAccess: false,
+  })) as Article | Issue | Page
+  const path = pathOf(collection, doc)
+  if (!path)
+    throw new Error('У материала нет рубрики - сначала укажите её (update_article, поле rubric).')
+  const { token, expiresAt } = createShareToken({ collection, id: docId, user: ctx.user.id })
+  return {
+    preview: previewUrl(ctx, path),
+    share_link: shareUrl(ctx.origin, token),
+    share_link_expires: `${formatDateTime(expiresAt)} (МСК)`,
+  }
 }

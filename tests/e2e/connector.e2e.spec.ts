@@ -40,6 +40,7 @@ async function mcp(
 }
 
 test('подключение чата: вход, согласие, ключи, черновик и предпросмотр', async ({
+  browser,
   page,
   request,
 }, testInfo) => {
@@ -144,6 +145,34 @@ test('подключение чата: вход, согласие, ключи, �
   await page.waitForTimeout(1800)
   await page.screenshot({ path: `screenshots/${testInfo.project.name}/16-connector-preview.png` })
 
+  // проверка черновика: всё на месте, ссылок нет
+  const check = await mcp(request, token, 'check_draft', { collection: 'articles', id: article.id })
+  expect(check.errors).toEqual([])
+  expect(check.share_link).toContain('/preview/share?t=')
+
+  // ссылка на 24 часа: гость без входа видит этот черновик и только его
+  const { article: other } = await mcp(request, token, 'create_article', {
+    title: `${title} - другой`,
+    rubric: S.rubrics.style,
+    content: [{ type: 'text', markdown: 'Другой черновик.' }],
+  })
+  const guest = await browser.newContext({ baseURL: testInfo.project.use.baseURL })
+  const guestPage = await guest.newPage()
+  await guestPage.goto(preview.share_link.replace(/^https?:\/\/[^/]+/, ''))
+  await expect(guestPage).toHaveURL(new RegExp(`${path}$`))
+  await expect(guestPage.getByRole('heading', { name: title })).toBeVisible()
+  await expect(guestPage.getByRole('status')).toContainText('ссылка действует до')
+  await guestPage.waitForTimeout(1800)
+  await guestPage.screenshot({
+    path: `screenshots/${testInfo.project.name}/18-connector-share-preview.png`,
+  })
+  expect((await guestPage.goto(`/${S.rubrics.style}/${other.slug}`))?.status()).toBe(404)
+  // испорченная ссылка не работает
+  const forged = await guest.request.get(`/preview/share?t=${preview.share_link.split('t=')[1]}x`)
+  expect(forged.status()).toBe(410)
+  await guest.close()
+
+  await mcp(request, token, 'move_to_trash', { collection: 'articles', id: other.id })
   await mcp(request, token, 'move_to_trash', { collection: 'articles', id: article.id })
 })
 
