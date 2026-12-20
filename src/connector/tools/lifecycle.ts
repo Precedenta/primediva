@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { formatDateTime } from '@/lib/format'
 import type { Article, Issue, Page } from '@/payload-types'
 
+import { existingMedia } from './layout'
 import { checkArticle, checkIssue, checkPage, type CheckReport } from '../check'
 import {
   COLLECTION_LABELS,
@@ -193,7 +194,8 @@ export function registerLifecycleTools(server: McpServer, ctx: ToolContext) {
           ...asUser,
         })) as Article | Issue | Page
         let report: CheckReport
-        if (collection === 'articles') report = await checkArticle(doc as Article)
+        if (collection === 'articles')
+          report = await checkArticle(doc as Article, (html) => existingMedia(ctx, html))
         else if (collection === 'pages') report = await checkPage(doc as Page)
         else {
           const inIssue = { issue: { equals: docId } }
@@ -226,7 +228,11 @@ export function registerLifecycleTools(server: McpServer, ctx: ToolContext) {
 }
 
 // Ссылки на предпросмотр: для вошедших сотрудников и на 24 часа без входа.
-async function previewLinks(ctx: ToolContext, collection: DraftCollection, id: number | string) {
+export async function previewLinks(
+  ctx: ToolContext,
+  collection: DraftCollection,
+  id: number | string,
+) {
   const docId = await resolveId(ctx, collection, id)
   const doc = (await ctx.payload.findByID({
     collection,

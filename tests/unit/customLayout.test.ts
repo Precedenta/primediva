@@ -8,6 +8,7 @@ import {
   scopeSelector,
 } from '@/lib/customLayout/css'
 import { type LayoutNode, parseLayoutHtml, safeHref } from '@/lib/customLayout/html'
+import { layoutReport } from '@/lib/customLayout/report'
 
 const tags = (nodes: LayoutNode[]): string[] =>
   nodes.flatMap((n) =>
@@ -195,5 +196,46 @@ describe('пример из демо-данных', () => {
     expect(parsed.ownTextChars).toBeLessThan(40)
     expect(parsed.blockRefs).toEqual([{ n: 1 }, { n: 2 }, { n: 3 }, { n: 4 }])
     expect(sanitizeCss(css).problems).toEqual([])
+  })
+})
+
+describe('отчёт о вёрстке', () => {
+  const blocks = [
+    { id: 'a1', blockType: 'text' },
+    { id: 'b2', blockType: 'quote' },
+    { id: 'c3', blockType: 'text' },
+  ]
+
+  it('верная вёрстка: блоки на местах, фото есть', () => {
+    const report = layoutReport(
+      '<pd-block id="b2"></pd-block><pd-media id="12345"></pd-media><pd-blocks from="3"></pd-blocks><pd-block n="1"></pd-block>',
+      '.a { color: red }',
+      blocks,
+      new Set([12345]),
+    )
+    expect(report.errors).toEqual([])
+    expect(report.warnings).toEqual([])
+    expect(report.placedBlocks).toEqual([1, 2, 3])
+    expect(report.mediaIds).toEqual([12345])
+  })
+
+  it('чужие блоки и фото - ошибки, пропущенные блоки - замечание', () => {
+    const report = layoutReport(
+      '<pd-block n="7"></pd-block><pd-block id="zz"></pd-block><pd-media id="5"></pd-media><pd-block n="1"></pd-block>',
+      '@font-face { font-family: x }',
+      blocks,
+      new Set(),
+    )
+    expect(report.errors.join('\n')).toContain('pd-block n="7"')
+    expect(report.errors.join('\n')).toContain('pd-block id="zz"')
+    expect(report.errors.join('\n')).toContain('pd-media id="5"')
+    expect(report.errors.some((e) => e.startsWith('CSS:'))).toBe(true)
+    expect(report.warnings.join('\n')).toContain('Блоки 2, 3')
+  })
+
+  it('пустой HTML - ошибка', () => {
+    expect(layoutReport('  ', '', blocks, new Set()).errors).toContain(
+      'HTML пустой - страница будет пустой.',
+    )
   })
 })

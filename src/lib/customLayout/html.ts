@@ -58,8 +58,10 @@ export function safeHref(value: string): string | null {
   }
 }
 
-const positiveInt = (value: string | undefined) =>
-  value && /^\d{1,4}$/.test(value.trim()) && Number(value) > 0 ? Number(value) : undefined
+const positiveInt = (value: string | undefined, digits = 4) =>
+  value && new RegExp(`^\\d{1,${digits}}$`).test(value.trim()) && Number(value) > 0
+    ? Number(value)
+    : undefined
 
 export function parseLayoutHtml(input: string | null | undefined): ParsedLayout {
   const result: ParsedLayout = {
@@ -180,7 +182,7 @@ export function parseLayoutHtml(input: string | null | undefined): ParsedLayout 
         break
       }
       case 'pd-media': {
-        const id = positiveInt(attrs.id)
+        const id = positiveInt(attrs.id, 9)
         if (!id) {
           problem('<pd-media>: нужен id фото из медиатеки')
           return null
