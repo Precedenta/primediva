@@ -5,7 +5,7 @@ import type { Payload } from 'payload'
 
 import type { ConnectorClient, ConnectorSession, User } from '@/payload-types'
 
-import { isAllowedRedirectUri, mcpResource, SCOPE, siteOrigin, TTL } from './config'
+import { grantedScope, isAllowedRedirectUri, mcpResource, SCOPE, siteOrigin, TTL } from './config'
 import { randomToken, sha256, verifyPkce, verifySecret } from './crypto'
 
 const SESSIONS = 'connector-sessions' as const
@@ -253,7 +253,7 @@ export async function checkAuthorizeRequest(
     state,
     codeChallenge,
     resource: mcpResource(),
-    scope: SCOPE,
+    scope: grantedScope(get('scope')),
   }
 }
 
